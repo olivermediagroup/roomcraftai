@@ -118,7 +118,24 @@ To add a piece, copy an entry, give it a new `type`, and adjust the rest. It app
 
 ### Look and feel (`css/styles.css`)
 
-Brand colors, radii, shadows, and fonts are CSS variables at the top of the file under `:root`. For example, change `--clay` to swap the accent color, or `--serif` and `--sans` to change type. Responsive rules are grouped near the end, with breakpoints at 1440, 1280, 1120, 960, and 760 pixels.
+Brand colors, radii, shadows, and fonts are CSS variables at the top of the file under `:root`. A "RoomCraft brand layer" block at the end of the file applies the gradient to buttons, the nav, totals, and meters.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--clay` / `--brand` | `#6A11CB` | Primary purple: buttons, active states, links |
+| `--brand-2` | `#9D35C2` | Secondary purple |
+| `--gold` / `--accent` | `#FF7A3D` | Accent orange: highlights, demo labels |
+| `--ink` | `#1F1F1F` | Text |
+| `--paper` | `#F5F5F7` | Background |
+| `--grad` | purple to orange | Primary buttons, meters, headline accent |
+| `--serif` | Montserrat | Headings, navigation, key UI |
+| `--sans` | Roboto | Body text |
+
+### Brand assets
+
+- `assets/logo.png` is the header logo. Replace it with a transparent PNG of the same proportions (about 3.2 to 1); its display height is set by `.brand-logo` in the CSS.
+- `assets/logo-mark.png`, `assets/favicon-64.png`, and `assets/apple-touch-icon.png` are the icon versions.
+- Fonts are self-hosted in `fonts/` (Montserrat and Roboto, both under the SIL Open Font License), so the app makes no CDN calls and works offline. Responsive rules are grouped near the end, with breakpoints at 1440, 1280, 1120, 960, and 760 pixels.
 
 ## Deploy
 
@@ -138,6 +155,8 @@ js/moodboard.js     Mood board: uploads, links, materials, colors, notes, reorde
 js/budget.js        Budget math and the budget view
 js/dashboard.js     Summary panel, color preview, design assistant tips
 js/app.js           App shell: navigation, room setup, furniture panel, color controls
+assets/             Logo, favicon, and app icon
+fonts/              Self-hosted Montserrat and Roboto (woff2)
 ```
 
 Scripts are plain (non-module) files loaded in order, which is why the app works from `file://` without a server.

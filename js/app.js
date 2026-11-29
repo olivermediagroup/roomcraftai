@@ -64,7 +64,7 @@
     var st2 = C.styleById[r.style];
     document.getElementById('stageStyle').textContent = st2 ? st2.name : 'Custom style';
     document.getElementById('stageMeta').textContent = U.ft(r.width) + ' by ' + U.ft(r.length) + ', ' + Math.round(area) + ' square feet, ' + U.ft(r.height) + ' ceiling';
-    document.title = (r.name || 'Room') + ' | RoomCraft AI';
+    document.title = (r.name || 'Room') + ' | RoomCraft';
   }
   function setVal(id, v) { var el = document.getElementById(id); if (document.activeElement !== el) el.value = v; }
 
