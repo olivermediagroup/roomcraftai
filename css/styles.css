@@ -932,3 +932,9 @@ body.is-palette-dragging, body.is-palette-dragging * { cursor: grabbing !importa
   .empty-hint { font-size: 15px; padding: 12px 14px; max-width: 250px; }
   .empty-hint .ic { width: 24px; height: 24px; margin-bottom: 4px; }
 }
+/* corner resize handles */
+.rs-handle { cursor: var(--rs-cursor, nwse-resize); }
+.rs-hit { fill: transparent; }
+.rs-handle .sel-corner { transition: fill .2s, stroke-width .2s; }
+.rs-handle:hover .sel-corner { fill: var(--clay); stroke: #FFFDF9; stroke-width: .8; }
+.plan-wrap.is-dragging .rs-handle { cursor: inherit; }

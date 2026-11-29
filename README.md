@@ -46,7 +46,7 @@ To test on a phone, run the server, connect the phone to the same Wi-Fi, and ope
 |---|---|
 | Room setup | Name, width, length, ceiling height, room type presets, and six design styles that can apply a wall and floor palette |
 | 2D planner | To-scale SVG floor plan with dimension rulers, grid, snap (3 inch grid, 15 degree angles), live wall clearance guides while dragging, a rotate handle, and item labels |
-| Drag and drop | Drag from the furniture panel into the room, then move and rotate pieces. Each placed piece adds its demo price to the budget right away. Pointer Events power one code path for mouse, pen, and touch. Tap a card to place it in the center |
+| Drag and drop | Drag from the furniture panel into the room, then move, rotate, and resize pieces. Drag any corner of a selected piece to resize it (the opposite corner stays put, Shift keeps proportions, and Snap rounds to 3 inches). Reset size returns it to the catalog size. Each placed piece adds its demo price to the budget right away. Pointer Events power one code path for mouse, pen, and touch. Tap a card to place it in the center |
 | Furniture panel | 25 demo pieces across seating, tables, bedroom, storage, lighting, rugs, and decor, with search and category filters. Every piece can be recolored |
 | Colors | Six one-tap modern wall and floor pairings, 12 demo paint colors plus a custom picker for walls, and six floor finishes (oak, parquet, stone tile, terrazzo, concrete, carpet) with tone swatches |
 | Mood board | Upload images (or drop or paste them), add image links, demo inspiration cards, demo material swatches, colors, and style notes that start from the room's design style. Drag the grip to reorder. Filter by type. Apply a color card to the walls in one tap |
@@ -64,6 +64,7 @@ To test on a phone, run the server, connect the phone to the same Wi-Fi, and ope
 | Delete / Backspace | Remove |
 | Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z | Undo, redo |
 | Esc | Deselect |
+| Shift while dragging a corner | Resize and keep proportions |
 
 ### On mobile
 
@@ -87,7 +88,7 @@ Each catalog entry in `ITEMS` looks like this:
 | `name`, `desc` | Label and short description in the furniture panel |
 | `cat` | Category. Must match one of the names in `categories` at the bottom of the file |
 | `art` | Which top-down drawing to use. Reuse any key in `ART` (sofa, armchair, bed, rug, plant, and so on), or add a new drawing function to `ART` |
-| `w`, `d` | Width and depth in inches. The plan draws everything to this scale |
+| `w`, `d` | Default width and depth in inches. The plan draws everything to this scale. A piece resized on the plan stores its own `w` and `d` in the saved design. Prices do not change with size |
 | `price` | Default demo price in dollars. Users can override it in the Budget view |
 | `color` | Default fill color |
 | `layer` | Optional. `0` draws under other pieces (rugs), `2` draws on top (plants). Default is `1` |

@@ -6,7 +6,7 @@
   var D = (RC.dashboard = {});
 
   function ext(it) {
-    var d = C.byType[it.type], a = (it.rot || 0) * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+    var d = RC.planner.size(it), a = (it.rot || 0) * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
     return { x1: it.x - (d.w * c + d.d * s) / 2, x2: it.x + (d.w * c + d.d * s) / 2, y1: it.y - (d.w * s + d.d * c) / 2, y2: it.y + (d.w * s + d.d * c) / 2 };
   }
   function colorOf(it) { return it.color || C.byType[it.type].color; }
@@ -49,7 +49,7 @@
     var out = [], types = {}, cats = {}, arts = {};
     s.items.forEach(function (it) { var d = C.byType[it.type]; types[it.type] = 1; cats[d.cat] = (cats[d.cat] || 0) + 1; arts[d.art] = 1; });
     var area = s.room.width * s.room.length, foot = 0;
-    s.items.forEach(function (it) { var d = C.byType[it.type]; if (d.layer !== 0) foot += d.w * d.d; });
+    s.items.forEach(function (it) { var d = C.byType[it.type], z = RC.planner.size(it); if (d.layer !== 0) foot += z.w * z.d; });
     var cover = area ? foot / area : 0;
 
     if (!s.items.length) out.push(['info', 'Start with the anchor piece, such as a sofa or bed, then build the layout around it.']);
@@ -104,7 +104,7 @@
     document.getElementById('roomPreview').innerHTML = preview(s);
 
     var area = (s.room.width / 12) * (s.room.length / 12), foot = 0;
-    s.items.forEach(function (it) { var d = C.byType[it.type]; if (d.layer !== 0) foot += d.w * d.d; });
+    s.items.forEach(function (it) { var d = C.byType[it.type], z = RC.planner.size(it); if (d.layer !== 0) foot += z.w * z.d; });
     var cover = Math.round(foot / (s.room.width * s.room.length) * 100);
     document.getElementById('dashMetrics').innerHTML =
       '<div><strong>' + Math.round(area) + '</strong><span>sq ft</span></div>' +

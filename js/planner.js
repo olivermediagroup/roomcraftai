@@ -15,12 +15,16 @@
 
   /* ---------- geometry ---------- */
   function def(it) { return C.byType[it.type]; }
+  /* per-piece size: a resized piece stores its own w and d (inches), otherwise the catalog size applies */
+  function size(it) { var d = def(it); return { w: it.w || d.w, d: it.d || d.d }; }
+  P.size = size;
+  var MIN_SIZE = 6;
   function ext(w, d, rot) {
     var a = (rot || 0) * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
     return { hx: (w * c + d * s) / 2, hy: (w * s + d * c) / 2 };
   }
   function clampItem(it) {
-    var room = store.state.room, d = def(it), h = ext(d.w, d.d, it.rot);
+    var room = store.state.room, d = size(it), h = ext(d.w, d.d, it.rot);
     it.x = h.hx * 2 >= room.width ? room.width / 2 : U.clamp(it.x, h.hx, room.width - h.hx);
     it.y = h.hy * 2 >= room.length ? room.length / 2 : U.clamp(it.y, h.hy, room.length - h.hy);
   }
@@ -110,10 +114,10 @@
   }
 
   function itemMarkup(it) {
-    var d = def(it), fs = geo.fs, rot = it.rot || 0;
+    var d = def(it), z = size(it), fs = geo.fs, rot = it.rot || 0;
     var out = '<g class="item' + (it.id === selectedId ? ' is-selected' : '') + (it.id === justAdded ? ' is-new' : '') + '" data-id="' + it.id + '" transform="translate(' + it.x.toFixed(2) + ' ' + it.y.toFixed(2) + ') rotate(' + rot + ')" tabindex="0" role="button" aria-label="' + U.esc(d.name) + '">';
-    out += '<rect class="hit" x="' + (-d.w / 2) + '" y="' + (-d.d / 2) + '" width="' + d.w + '" height="' + d.d + '" fill="transparent"/>';
-    out += '<g class="pop"><g filter="url(#itemShadow)" transform="translate(' + (-d.w / 2) + ' ' + (-d.d / 2) + ')">' + C.art(it.type, d.w, d.d, itemColor(it)) + '</g></g>';
+    out += '<rect class="hit" x="' + (-z.w / 2) + '" y="' + (-z.d / 2) + '" width="' + z.w + '" height="' + z.d + '" fill="transparent"/>';
+    out += '<g class="pop"><g filter="url(#itemShadow)" transform="translate(' + (-z.w / 2) + ' ' + (-z.d / 2) + ')">' + C.art(it.type, z.w, z.d, itemColor(it)) + '</g></g>';
     if (store.state.ui.labels) {
       out += '<g class="item-label" transform="rotate(' + (-rot) + ')"><text text-anchor="middle" dy="0.35em" font-size="' + (fs * 0.78).toFixed(2) + '">' + U.esc(d.name) + '</text></g>';
     }
@@ -129,10 +133,15 @@
     var layer = svg.querySelector('#selLayer');
     var it = selectedId && findItem(selectedId);
     if (!it) { layer.innerHTML = ''; selectedId = null; updateSelbar(); return; }
-    var d = def(it), fs = geo.fs, pad = 1.6, hw = d.w / 2 + pad, hd = d.d / 2 + pad, hy = -hd - fs * 2.6;
+    var d = size(it), fs = geo.fs, pad = 1.6, hw = d.w / 2 + pad, hd = d.d / 2 + pad, hy = -hd - fs * 2.6;
     var html = '<g class="sel" transform="translate(' + it.x.toFixed(2) + ' ' + it.y.toFixed(2) + ') rotate(' + (it.rot || 0) + ')">' +
       '<rect class="sel-box" x="' + (-hw) + '" y="' + (-hd) + '" width="' + hw * 2 + '" height="' + hd * 2 + '" rx="1.5"/>' +
-      [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(function (p) { return '<circle class="sel-corner" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (fs * 0.32) + '"/>'; }).join('') +
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (k) {
+        var cx = k[0] * hw, cy = k[1] * hd, cur = (k[0] * k[1] > 0) ? 'nwse' : 'nesw';
+        return '<g class="rs-handle" data-handle="resize" data-sx="' + k[0] + '" data-sy="' + k[1] + '" style="--rs-cursor:' + cur + '-resize">' +
+          '<circle class="rs-hit" cx="' + cx + '" cy="' + cy + '" r="' + (fs * 1.3) + '"/>' +
+          '<circle class="sel-corner" cx="' + cx + '" cy="' + cy + '" r="' + (fs * 0.42) + '"/></g>';
+      }).join('') +
       '<line class="sel-stem" x1="0" y1="' + (-hd) + '" x2="0" y2="' + hy + '"/>' +
       '<g class="rot-handle" data-handle="rotate"><circle class="rot-hit" cx="0" cy="' + hy + '" r="' + (fs * 2) + '"/><circle class="rot-dot" cx="0" cy="' + hy + '" r="' + (fs * 0.85) + '"/>' +
       '<path class="rot-icon" d="M' + (-fs * 0.4) + ' ' + (hy - fs * 0.1) + 'a' + fs * 0.4 + ' ' + fs * 0.4 + ' 0 1 1 ' + fs * 0.4 + ' ' + fs * 0.4 + '"/></g>' +
@@ -161,7 +170,7 @@
   function drawGuides(it) {
     var layer = svg.querySelector('#guideLayer');
     if (!it) { layer.innerHTML = ''; return; }
-    var d = def(it), h = ext(d.w, d.d, it.rot), fs = geo.fs, out = '';
+    var d = size(it), h = ext(d.w, d.d, it.rot), fs = geo.fs, out = '';
     var segs = [
       [0, it.y, it.x - h.hx, it.y], [it.x + h.hx, it.y, geo.W, it.y],
       [it.x, 0, it.x, it.y - h.hy], [it.x, it.y + h.hy, it.x, geo.L]
@@ -181,11 +190,13 @@
     var bar = document.getElementById('selbar');
     var it = selectedId && findItem(selectedId);
     if (!it) { bar.hidden = true; document.dispatchEvent(new CustomEvent('rc:select', { detail: null })); return; }
-    var d = def(it), price = RC.budget.unitPrice(it.type), col = itemColor(it);
+    var d = def(it), z = size(it), price = RC.budget.unitPrice(it.type), col = itemColor(it);
     bar.hidden = false;
     document.getElementById('selThumb').innerHTML = C.thumb(it.type, col);
     document.getElementById('selName').textContent = d.name;
-    document.getElementById('selMeta').textContent = U.ftin(d.w) + ' x ' + U.ftin(d.d) + '  |  ' + U.money(price) + '  |  Demo item';
+    var resized = !!(it.w || it.d);
+    document.getElementById('selMeta').textContent = U.ftin(z.w) + ' x ' + U.ftin(z.d) + (resized ? ' (resized)' : '') + '  |  ' + U.money(price) + '  |  Demo item';
+    document.getElementById('selReset').hidden = !resized;
     var ci = document.getElementById('selColor');
     ci.value = U.normHex(col).toLowerCase();
     document.getElementById('selColorDot').style.background = col;
@@ -236,6 +247,11 @@
     var it = findItem(id); if (!it) return;
     store.update(function () { it.color = color; }, { reason: 'items', history: history });
   };
+  P.resetSize = function (id) {
+    var it = findItem(id); if (!it) return;
+    store.update(function () { delete it.w; delete it.d; clampItem(it); }, { reason: 'items' });
+    U.toast(def(it).name + ' back to catalog size');
+  };
   P.nudge = function (id, dx, dy) {
     var it = findItem(id); if (!it) return;
     store.update(function () { it.x += dx; it.y += dy; clampItem(it); }, { reason: 'items' });
@@ -246,10 +262,21 @@
     if (drag || pdrag) return;
     if (e.button != null && e.button > 0) return;
     var handle = e.target.closest('[data-handle="rotate"]');
+    var rs = e.target.closest('[data-handle="resize"]');
     var g = e.target.closest('.item');
     var p = toSvg(e.clientX, e.clientY);
 
-    if (handle && selectedId) {
+    if (rs && selectedId) {
+      var it0 = findItem(selectedId), z0 = size(it0);
+      var sx = Number(rs.getAttribute('data-sx')), sy = Number(rs.getAttribute('data-sy'));
+      /* the opposite corner stays put, in the piece's own rotated frame */
+      drag = { mode: 'resize', id: it0.id, pid: e.pointerId, started: false, it: it0, cx: e.clientX, cy: e.clientY,
+        sx: sx, sy: sy, fx: -sx * z0.w / 2, fy: -sy * z0.d / 2, ox: it0.x, oy: it0.y, ratio: z0.w / z0.d };
+      /* remember where on the handle the pointer grabbed, so the size does not jump on the first move */
+      var a0 = (it0.rot || 0) * Math.PI / 180, ddx = p.x - it0.x, ddy = p.y - it0.y;
+      drag.gx = (ddx * Math.cos(a0) + ddy * Math.sin(a0)) - sx * z0.w / 2;
+      drag.gy = (-ddx * Math.sin(a0) + ddy * Math.cos(a0)) - sy * z0.d / 2;
+    } else if (handle && selectedId) {
       var it = findItem(selectedId);
       drag = { mode: 'rotate', id: it.id, pid: e.pointerId, started: false, it: it };
     } else if (g) {
@@ -274,6 +301,11 @@
       store.checkpoint();
       wrap.classList.add('is-dragging');
     }
+    if (drag.mode === 'resize') {
+      resizeTo(it, p, snap, e.shiftKey);
+      renderItems(); renderSelection(); drawGuides(it);
+      return;
+    }
     if (drag.mode === 'move') {
       var nx = drag.ox + (p.x - drag.sx), ny = drag.oy + (p.y - drag.sy);
       if (snap) { nx = U.round(nx, 3); ny = U.round(ny, 3); }
@@ -288,6 +320,23 @@
     moveDom(it);
   }
 
+  /* corner resize: the dragged corner follows the pointer, the opposite corner is anchored */
+  function resizeTo(it, p, snap, keepRatio) {
+    var a = (it.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), room = store.state.room;
+    var dx = p.x - drag.ox, dy = p.y - drag.oy;
+    var lx = dx * c + dy * s - drag.gx, ly = -dx * s + dy * c - drag.gy;   /* dragged corner in the piece's local frame */
+    var w = (lx - drag.fx) * drag.sx, d = (ly - drag.fy) * drag.sy;
+    var step = snap ? 3 : 1, maxW = Math.max(room.width, room.length);
+    w = U.clamp(Math.round(w / step) * step, MIN_SIZE, maxW);
+    d = U.clamp(Math.round(d / step) * step, MIN_SIZE, maxW);
+    if (keepRatio) { if (w / d > drag.ratio) d = Math.max(MIN_SIZE, Math.round(w / drag.ratio)); else w = Math.max(MIN_SIZE, Math.round(d * drag.ratio)); }
+    var mx = drag.fx + drag.sx * w / 2, my = drag.fy + drag.sy * d / 2;   /* new center, local frame */
+    it.x = drag.ox + mx * c - my * s; it.y = drag.oy + mx * s + my * c;
+    var base = def(it);
+    if (w === base.w && d === base.d) { delete it.w; delete it.d; } else { it.w = w; it.d = d; }
+    clampItem(it);
+  }
+
   function onUp(e) {
     if (!drag || e.pointerId !== drag.pid) return;
     var was = drag; drag = null;
@@ -295,6 +344,7 @@
     drawGuides(null);
     try { svg.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     if (was.started) { store.persist(); store.emit('items'); }
+    if (was.started && was.mode === 'resize') { var z = size(was.it); U.toast(def(was.it).name + ' resized to ' + U.ftin(z.w) + ' x ' + U.ftin(z.d)); }
   }
 
   /* ---------- drag from the furniture panel ---------- */
@@ -430,6 +480,7 @@
         if (a === 'rotr') P.rotate(selectedId, 45);
         if (a === 'dup') P.duplicate(selectedId);
         if (a === 'del') P.removeItem(selectedId);
+        if (a === 'reset') P.resetSize(selectedId);
       });
     });
     var ci = document.getElementById('selColor'), colorStarted = false;

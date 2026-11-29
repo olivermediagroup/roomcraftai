@@ -73,6 +73,8 @@
     }
   };
   var writeSoon = U.debounce(writeNow, 350);
+  /* flush any pending save if the tab closes inside the debounce window */
+  window.addEventListener('pagehide', function () { if (store.state) writeNow(); });
 
   store.load = function () {
     var raw = null;
