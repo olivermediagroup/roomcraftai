@@ -1013,3 +1013,12 @@ h1 em, h2 em { font-style: normal; font-weight: 700; background: var(--grad); -w
 @media (max-width: 1120px) { .brand-logo { height: 48px; } }
 @media (max-width: 760px) { .brand-logo { height: 40px; } }
 @media (max-width: 400px) { .brand-logo { height: 34px; } }
+
+/* selection bar docks below the plan instead of floating over it */
+.plan-wrap { height: clamp(480px, calc(100vh - 330px), 1120px); }
+.stage-dock { min-height: 62px; margin-top: 12px; display: flex; align-items: center; justify-content: center; }
+.selbar { position: static; transform: none; max-width: 100%; bottom: auto; left: auto; box-shadow: var(--shadow); border-color: var(--line); background: #FFFFFF; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+.stage-dock .stage-foot { margin: 0; }
+.selbar:not([hidden]) + .stage-foot { display: none; }
+@media (max-width: 760px) { .stage-dock { min-height: 0; margin-top: 0; display: block; } .plan-wrap { height: auto; } }
