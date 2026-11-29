@@ -1,0 +1,299 @@
+/* RoomCraft AI: app shell, navigation, room setup, furniture panel, colors */
+(function () {
+  'use strict';
+  var RC = (window.RC = window.RC || {});
+  var U = RC.U, C = RC.catalog, store = RC.store;
+  var app = (RC.app = {});
+  var catFilter = 'All', catQuery = '';
+
+  /* ---------- views ---------- */
+  app.setView = function (v) {
+    var main = document.getElementById('app');
+    if (v === 'summary' && !window.matchMedia('(max-width: 760px)').matches) v = 'design';
+    main.setAttribute('data-view', v);
+    U.$$('[data-view]').forEach(function (b) {
+      if (b === main) return;
+      if (b.getAttribute('data-view') === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    try { sessionStorage.setItem('roomcraft.view', v); } catch (e) { /* ignore */ }
+    /* replay the entrance animation for the view that just opened */
+    var target = v === 'summary' ? U.$('.dashboard') : U.$('.view-' + v);
+    U.$$('.is-entering').forEach(function (el) { el.classList.toggle('is-entering', false); });
+    if (target) { void target.offsetWidth; target.classList.add('is-entering'); }
+    clearTimeout(app._enterT);
+    app._enterT = setTimeout(function () { if (target) target.classList.toggle('is-entering', false); }, 1400);
+    if (v === 'design') requestAnimationFrame(RC.planner.render);
+    requestAnimationFrame(app.moveNavIndicator);
+    window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+  };
+
+  /* sliding pill behind the active nav item */
+  app.moveNavIndicator = function () {
+    var ind = U.$('.mainnav .nav-ind'), cur = U.$('.mainnav .navbtn[aria-current="page"]');
+    if (!ind) return;
+    if (!cur || !cur.offsetWidth) { ind.style.opacity = '0'; return; }
+    ind.style.opacity = '1';
+    ind.style.width = cur.offsetWidth + 'px';
+    ind.style.transform = 'translateX(' + cur.offsetLeft + 'px)';
+  };
+
+  function setTool(t) {
+    U.$$('.seg-btn').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tool') === t)); });
+    U.$$('.tool-pane').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== t; });
+    store.state.ui.tool = t; store.persist();
+  }
+
+  /* ---------- room setup ---------- */
+  function renderRoom() {
+    var s = store.state, r = s.room;
+    setVal('roomName', r.name);
+    setVal('roomWidth', r.width / 12);
+    setVal('roomLength', r.length / 12);
+    setVal('roomHeight', r.height / 12);
+    var area = (r.width / 12) * (r.length / 12);
+    document.getElementById('roomStats').textContent = Math.round(area) + ' sq ft floor, ' + Math.round(2 * (r.width + r.length) / 12 * (r.height / 12)) + ' sq ft of wall';
+    document.getElementById('roomPresets').innerHTML = C.roomPresets.map(function (p) {
+      return '<button class="chip' + (r.preset === p.id ? ' is-on' : '') + '" data-preset="' + p.id + '">' + p.name + '</button>';
+    }).join('');
+    document.getElementById('styleGrid').innerHTML = C.styles.map(function (st) {
+      return '<button class="style-card' + (r.style === st.id ? ' is-on' : '') + '" data-style="' + st.id + '" aria-pressed="' + (r.style === st.id) + '">' +
+        '<span class="style-sw"><i style="background:' + st.wall + '"></i><i style="background:' + st.tone + '"></i>' + st.accents.map(function (a) { return '<i style="background:' + a + '"></i>'; }).join('') + '</span>' +
+        '<strong>' + st.name + '</strong><small>' + st.desc + '</small></button>';
+    }).join('');
+    document.getElementById('stageTitle').textContent = r.name || 'Untitled room';
+    var st2 = C.styleById[r.style];
+    document.getElementById('stageStyle').textContent = st2 ? st2.name : 'Custom style';
+    document.getElementById('stageMeta').textContent = U.ft(r.width) + ' by ' + U.ft(r.length) + ', ' + Math.round(area) + ' square feet, ' + U.ft(r.height) + ' ceiling';
+    document.title = (r.name || 'Room') + ' | RoomCraft AI';
+  }
+  function setVal(id, v) { var el = document.getElementById(id); if (document.activeElement !== el) el.value = v; }
+
+  function setDim(key, feet) {
+    var lim = key === 'height' ? [7, 20] : [6, 60];
+    feet = U.clamp(Math.round((Number(feet) || 0) * 2) / 2, lim[0], lim[1]);
+    store.update(function (s) { s.room[key] = feet * 12; if (key !== 'height') s.room.preset = null; RC.planner.clampAll(); }, { reason: 'room' });
+  }
+
+  /* ---------- furniture panel ---------- */
+  function renderCatalogFilters() {
+    document.getElementById('catalogFilters').innerHTML = C.categories.map(function (c) {
+      return '<button class="chip' + (c === catFilter ? ' is-on' : '') + '" data-cat="' + c + '">' + c + '</button>';
+    }).join('');
+  }
+  function renderCatalog() {
+    var host = document.getElementById('catalog'), q = catQuery.toLowerCase();
+    var list = C.items.filter(function (it) {
+      return (catFilter === 'All' || it.cat === catFilter) && (!q || (it.name + ' ' + it.cat + ' ' + it.type + ' ' + it.desc).toLowerCase().indexOf(q) > -1);
+    });
+    if (!list.length) { host.innerHTML = '<p class="hint">No demo items match that search.</p>'; return; }
+    host.innerHTML = list.map(function (it, i) {
+      return '<button class="fcard" style="--i:' + i + '" data-type="' + it.type + '" aria-label="Add ' + U.esc(it.name) + ' to the room">' +
+        '<span class="pill pill-demo xs fcard-badge">Demo</span>' +
+        '<span class="fcard-art">' + C.thumb(it.type) + '</span>' +
+        '<span class="fcard-body"><strong>' + U.esc(it.name) + '</strong><small>' + U.ftin(it.w) + ' x ' + U.ftin(it.d) + '</small><em>' + U.money(RC.budget.unitPrice(it.type)) + '</em></span>' +
+        '<span class="fcard-add" aria-hidden="true"><svg class="ic"><use href="#i-plus"/></svg></span>' +
+        '</button>';
+    }).join('');
+    U.$$('.fcard', host).forEach(function (card) { RC.planner.bindPaletteCard(card, card.getAttribute('data-type')); });
+  }
+
+  /* ---------- colors and finishes ---------- */
+  function renderFinish() {
+    var s = store.state, wall = U.normHex(s.colors.wall), tone = U.normHex(s.colors.floorTone);
+    document.getElementById('wallSwatches').innerHTML = C.paints.map(function (p) {
+      var on = U.normHex(p.hex) === wall;
+      return '<button class="swatch' + (on ? ' is-on' : '') + '" style="--c:' + p.hex + '" data-wall="' + p.hex + '" title="' + p.name + '" aria-label="' + p.name + '" aria-pressed="' + on + '"><span>' + p.name + '</span></button>';
+    }).join('');
+    setVal('wallCustom', wall.toLowerCase());
+    document.getElementById('wallName').textContent = C.paintName(wall);
+    document.getElementById('wallHex').textContent = wall + '  |  Demo paint';
+
+    document.getElementById('floorMaterials').innerHTML = C.floors.map(function (f) {
+      var on = s.colors.floor === f.id;
+      return '<button class="mat' + (on ? ' is-on' : '') + '" data-floor="' + f.id + '" aria-pressed="' + on + '">' + C.floorSwatchSvg(f.id, on ? s.colors.floorTone : f.tone) +
+        '<span><strong>' + f.name + '</strong><small>' + U.money(f.cost, true) + ' / sq ft</small></span></button>';
+    }).join('');
+    document.getElementById('floorSwatches').innerHTML = C.floorTones.map(function (t) {
+      var on = U.normHex(t) === tone;
+      return '<button class="swatch' + (on ? ' is-on' : '') + '" style="--c:' + t + '" data-tone="' + t + '" aria-label="Floor tone ' + t + '" aria-pressed="' + on + '"></button>';
+    }).join('');
+    setVal('floorCustom', tone.toLowerCase());
+    document.getElementById('floorName').textContent = (C.floorById[s.colors.floor] || C.floors[0]).name;
+    document.getElementById('floorHex').textContent = tone;
+  }
+
+  function renderToggles() {
+    var ui = store.state.ui;
+    document.getElementById('toggleGrid').setAttribute('aria-pressed', String(!!ui.grid));
+    document.getElementById('toggleSnap').setAttribute('aria-pressed', String(!!ui.snap));
+    document.getElementById('toggleLabels').setAttribute('aria-pressed', String(!!ui.labels));
+  }
+
+  function renderBanner() {
+    var s = store.state;
+    document.getElementById('demoBanner').hidden = !!s.ui.bannerDismissed;
+  }
+
+  function renderAll(reason) {
+    if (reason === 'mood') return;
+    renderRoom(); renderFinish(); renderToggles(); renderBanner();
+    if (reason === 'budget' || reason === 'replace' || reason === 'history') renderCatalog();
+  }
+
+  /* ---------- init ---------- */
+  app.init = function () {
+    store.load();
+    store.updateHistoryButtons();
+
+    RC.planner.init();
+    RC.budget.init();
+    RC.mood.init();
+    RC.dashboard.init();
+
+    renderCatalogFilters(); renderCatalog(); renderAll('init');
+    store.subscribe(function (s, reason) { renderAll(reason); });
+    setTool(store.state.ui.tool || 'furnish');
+
+    var startView = 'design';
+    try { startView = sessionStorage.getItem('roomcraft.view') || 'design'; } catch (e) { /* ignore */ }
+    app.setView(startView);
+
+    /* nav */
+    U.$$('.navbtn, .tabbar button').forEach(function (b) { b.addEventListener('click', function () { app.setView(b.getAttribute('data-view')); }); });
+    U.$$('.seg-btn').forEach(function (b) { b.addEventListener('click', function () { setTool(b.getAttribute('data-tool')); }); });
+
+    /* room setup */
+    document.getElementById('roomName').addEventListener('change', function (e) {
+      store.update(function (s) { s.room.name = e.target.value.trim() || 'Untitled room'; }, { reason: 'room' });
+    });
+    [['roomWidth', 'width'], ['roomLength', 'length'], ['roomHeight', 'height']].forEach(function (p) {
+      document.getElementById(p[0]).addEventListener('change', function (e) { setDim(p[1], e.target.value); });
+    });
+    U.$$('[data-step]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-step'), el = document.getElementById(id);
+        var key = { roomWidth: 'width', roomLength: 'length', roomHeight: 'height' }[id];
+        setDim(key, Number(el.value) + Number(b.getAttribute('data-delta')));
+      });
+    });
+    document.getElementById('roomPresets').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-preset]'); if (!b) return;
+      var p = C.roomPresets.filter(function (x) { return x.id === b.getAttribute('data-preset'); })[0];
+      store.update(function (s) {
+        var wasDefault = C.roomPresets.some(function (x) { return x.name === s.room.name; });
+        s.room.preset = p.id; s.room.width = p.w * 12; s.room.length = p.l * 12;
+        if (wasDefault || !s.room.name) s.room.name = p.name;
+        RC.planner.clampAll();
+      }, { reason: 'room' });
+    });
+    document.getElementById('styleGrid').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-style]'); if (!b) return;
+      var st = C.styleById[b.getAttribute('data-style')], apply = document.getElementById('applyStylePalette').checked;
+      store.update(function (s) {
+        s.room.style = st.id;
+        if (apply) { s.colors.wall = st.wall; s.colors.floor = st.floor; s.colors.floorTone = st.tone; }
+      }, { reason: 'room' });
+      U.toast(st.name + ' style applied');
+    });
+
+    /* furniture panel */
+    document.getElementById('catalogFilters').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-cat]'); if (!b) return;
+      catFilter = b.getAttribute('data-cat'); renderCatalogFilters(); renderCatalog();
+    });
+    document.getElementById('catalogSearch').addEventListener('input', U.debounce(function (e) { catQuery = e.target.value.trim(); renderCatalog(); }, 120));
+
+    /* colors */
+    document.getElementById('wallSwatches').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-wall]'); if (!b) return;
+      store.update(function (s) { s.colors.wall = b.getAttribute('data-wall'); }, { reason: 'colors' });
+    });
+    var wallLive = false, floorLive = false;
+    document.getElementById('wallCustom').addEventListener('input', function (e) {
+      store.update(function (s) { s.colors.wall = e.target.value; }, { reason: 'colors', history: !wallLive }); wallLive = true;
+    });
+    document.getElementById('wallCustom').addEventListener('change', function () { wallLive = false; });
+    document.getElementById('floorMaterials').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-floor]'); if (!b) return;
+      var f = C.floorById[b.getAttribute('data-floor')];
+      store.update(function (s) {
+        var keepTone = s.colors.floor === f.id;
+        s.colors.floor = f.id; if (!keepTone) s.colors.floorTone = f.tone;
+        s.budget.floorPrice = null;
+      }, { reason: 'colors' });
+    });
+    document.getElementById('floorSwatches').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tone]'); if (!b) return;
+      store.update(function (s) { s.colors.floorTone = b.getAttribute('data-tone'); }, { reason: 'colors' });
+    });
+    document.getElementById('floorCustom').addEventListener('input', function (e) {
+      store.update(function (s) { s.colors.floorTone = e.target.value; }, { reason: 'colors', history: !floorLive }); floorLive = true;
+    });
+    document.getElementById('floorCustom').addEventListener('change', function () { floorLive = false; });
+
+    /* planner toggles */
+    [['toggleGrid', 'grid'], ['toggleSnap', 'snap'], ['toggleLabels', 'labels']].forEach(function (p) {
+      document.getElementById(p[0]).addEventListener('click', function () {
+        store.update(function (s) { s.ui[p[1]] = !s.ui[p[1]]; }, { reason: 'ui', history: false });
+      });
+    });
+
+    /* undo and redo */
+    document.getElementById('btnUndo').addEventListener('click', function () { store.undo(); });
+    document.getElementById('btnRedo').addEventListener('click', function () { store.redo(); });
+    document.addEventListener('keydown', function (e) {
+      if (U.isTyping(e) || !(e.metaKey || e.ctrlKey)) return;
+      var k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); store.undo(); }
+      else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); store.redo(); }
+    });
+
+    /* project menu */
+    var menuBtn = document.getElementById('btnProject'), menu = document.getElementById('projectMenu');
+    function closeMenu() { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); }
+    menuBtn.addEventListener('click', function (e) {
+      e.stopPropagation(); var open = menu.hidden; menu.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open));
+    });
+    document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
+    menu.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-action]'); if (!b) return;
+      closeMenu();
+      var a = b.getAttribute('data-action');
+      if (a === 'export-png') { app.setView('design'); setTimeout(RC.planner.exportPng, 60); }
+      if (a === 'export-json') { U.download(U.slug(store.state.room.name) + '.roomcraft.json', store.exportJson(), 'application/json'); U.toast('Project file downloaded'); }
+      if (a === 'import-json') document.getElementById('importFile').click();
+      if (a === 'load-sample') U.confirm('Load the sample design?', 'This replaces your current room, budget, and mood board with the demo project. You can undo the room changes.', 'Load sample').then(function (ok) { if (ok) { store.loadSample(); U.toast('Sample design loaded'); } });
+      if (a === 'new-room') U.confirm('Start a blank room?', 'This clears the furniture in your current layout. Your mood board stays. You can undo this.', 'Start fresh').then(function (ok) { if (ok) { store.blank(); setTool('room'); app.setView('design'); U.toast('Blank room ready'); } });
+    });
+    document.getElementById('importFile').addEventListener('change', function (e) {
+      var f = e.target.files[0]; if (!f) return;
+      var fr = new FileReader();
+      fr.onload = function () {
+        try { store.importJson(fr.result); U.toast('Project imported'); }
+        catch (err) { U.toast('That file is not a RoomCraft project', 'warn'); }
+      };
+      fr.readAsText(f); e.target.value = '';
+    });
+
+    document.getElementById('dismissBanner').addEventListener('click', function () {
+      store.update(function (s) { s.ui.bannerDismissed = true; }, { history: false, reason: 'ui' });
+    });
+
+    /* header gains a soft shadow once the page scrolls */
+    var topbar = U.$('.topbar');
+    window.addEventListener('scroll', function () { topbar.classList.toggle('is-scrolled', window.scrollY > 4); }, { passive: true });
+    window.addEventListener('resize', U.debounce(app.moveNavIndicator, 100));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(app.moveNavIndicator);
+    document.body.classList.add('is-ready');
+
+    /* keep the plan crisp after layout changes */
+    window.addEventListener('resize', U.debounce(function () { if (document.getElementById('app').matches('[data-view="design"]')) RC.planner.render(); }, 150));
+    window.addEventListener('resize', U.debounce(function () {
+      var main = document.getElementById('app');
+      if (main.getAttribute('data-view') === 'summary' && !window.matchMedia('(max-width: 760px)').matches) app.setView('design');
+    }, 200));
+  };
+
+  document.addEventListener('DOMContentLoaded', app.init);
+})();
