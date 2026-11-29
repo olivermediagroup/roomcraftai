@@ -21,7 +21,10 @@
     });
     var lines = order.map(function (t) {
       var g = groups[t]; g.unit = B.unitPrice(t); g.total = g.unit * g.qty; return g;
-    }).sort(function (a, b2) { return b2.total - a.total; });
+    }).sort(function (a, b2) {
+      /* stable catalog order so rows never jump while a price or quantity is being edited */
+      return C.items.indexOf(C.byType[a.type]) - C.items.indexOf(C.byType[b2.type]);
+    });
     var furniture = lines.reduce(function (a, l) { return a + l.total; }, 0);
 
     var W = s.room.width / 12, L = s.room.length / 12, H = s.room.height / 12;
@@ -61,6 +64,16 @@
     var tb = document.getElementById('budgetLines');
     if (!r.lines.length) {
       tb.innerHTML = '<tr><td colspan="4" class="empty-row">No furniture yet. Add pieces in the Design view and they will appear here.</td></tr>';
+    } else if (tb.getAttribute('data-sig') === r.lines.map(function (l) { return l.type; }).join(',')) {
+      /* same rows: update values in place so focus and caret survive while editing */
+      r.lines.forEach(function (l) {
+        var tr = tb.querySelector('tr[data-type="' + l.type + '"]'), inp = tr.querySelector('[data-price]');
+        tr.querySelector('.qty span').textContent = l.qty;
+        if (document.activeElement !== inp) inp.value = l.unit;
+        inp.parentNode.classList.toggle('is-custom', b.prices[l.type] != null && b.prices[l.type] !== '');
+        tr.cells[3].innerHTML = '<strong>' + U.money(l.total) + '</strong>';
+      });
+      tb.querySelector('.sum-row td.num').innerHTML = '<strong>' + U.money(r.furniture) + '</strong>';
     } else {
       tb.innerHTML = r.lines.map(function (l) {
         var custom = b.prices[l.type] != null && b.prices[l.type] !== '';
@@ -72,6 +85,7 @@
       }).join('') +
         '<tr class="sum-row"><td colspan="3">Furniture and decor subtotal</td><td class="num"><strong>' + U.money(r.furniture) + '</strong></td></tr>';
     }
+    tb.setAttribute('data-sig', r.lines.map(function (l) { return l.type; }).join(','));
 
     setVal('budgetTarget', b.target);
     setVal('budgetTax', b.tax);

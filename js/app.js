@@ -68,10 +68,27 @@
   }
   function setVal(id, v) { var el = document.getElementById(id); if (document.activeElement !== el) el.value = v; }
 
+  var DIM_IDS = { width: 'roomWidth', length: 'roomLength', height: 'roomHeight' };
   function setDim(key, feet) {
-    var lim = key === 'height' ? [7, 20] : [6, 60];
-    feet = U.clamp(Math.round((Number(feet) || 0) * 2) / 2, lim[0], lim[1]);
-    store.update(function (s) { s.room[key] = feet * 12; if (key !== 'height') s.room.preset = null; RC.planner.clampAll(); }, { reason: 'room' });
+    var lim = key === 'height' ? [7, 20] : [6, 60], el = document.getElementById(DIM_IDS[key]);
+    var label = key === 'height' ? 'Ceiling height' : key.charAt(0).toUpperCase() + key.slice(1);
+    var raw = String(feet).trim(), num = Number(raw);
+    if (raw === '' || isNaN(num)) {
+      el.value = store.state.room[key] / 12;
+      U.toast(label + ' needs a number between ' + lim[0] + ' and ' + lim[1] + ' ft', 'warn');
+      return;
+    }
+    var next = U.clamp(Math.round(num * 2) / 2, lim[0], lim[1]);
+    if (next !== num) U.toast(label + ' set to ' + next + ' ft (allowed range ' + lim[0] + ' to ' + lim[1] + ' ft)', next === lim[0] || next === lim[1] ? 'warn' : undefined);
+    el.value = next;
+    var moved = 0;
+    store.update(function (s) {
+      s.room[key] = next * 12; if (key !== 'height') s.room.preset = null;
+      var before = s.items.map(function (it) { return it.x + ',' + it.y; });
+      RC.planner.clampAll();
+      s.items.forEach(function (it, i) { if (it.x + ',' + it.y !== before[i]) moved++; });
+    }, { reason: 'room' });
+    if (moved) setTimeout(function () { U.toast(moved + (moved === 1 ? ' piece was' : ' pieces were') + ' moved inside the new walls. Undo to restore.'); }, next !== num ? 1600 : 0);
   }
 
   /* ---------- furniture panel ---------- */

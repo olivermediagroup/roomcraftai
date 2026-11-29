@@ -27,6 +27,19 @@ Then open http://localhost:8080.
 
 To test on a phone, run the server, connect the phone to the same Wi-Fi, and open `http://<your-computer-ip>:8080`.
 
+## Requirements
+
+- Any current browser: Chrome, Edge, Safari (macOS and iOS), or Firefox.
+- Optional, for a local server: Python 3 (already on macOS) or Node.js 18 or newer.
+- Nothing to install, build, or compile.
+
+## Reset or back up your data
+
+- Your design saves in the browser under the localStorage key `roomcraft.project.v1`.
+- To start over, use Project > Start a blank room, or Project > Load sample design.
+- To wipe everything, open the browser console on the page and run `localStorage.removeItem('roomcraft.project.v1')`, then reload.
+- Use Project > Export project file (JSON) to back up a design or move it to another browser, and Project > Import project file to load it.
+
 ## Features
 
 | Area | What it does |
@@ -54,7 +67,61 @@ To test on a phone, run the server, connect the phone to the same Wi-Fi, and ope
 
 ### On mobile
 
-The layout switches to a bottom tab bar (Design, Mood, Budget, Summary). The floor plan stays pinned at the top while you scroll the tools. Swipe the furniture strip sideways to browse, and drag a card upward onto the plan to place it.
+The layout switches to a bottom tab bar (Design, Mood, Budget, Summary). The floor plan stays pinned at the top in a compact size while you scroll the tools. Swipe the furniture strip sideways to browse, and drag a card upward onto the plan to place it.
+
+## Customize
+
+All demo content lives in plain JavaScript arrays, so most changes are a single edit. Reload the page after saving a file.
+
+### Furniture and prices (`js/catalog.js`)
+
+Each catalog entry in `ITEMS` looks like this:
+
+```js
+{ type: 'sofa', name: 'Linen Sofa', cat: 'Seating', art: 'sofa', w: 84, d: 36, price: 1450, color: '#D4C3AA', colorable: true, desc: 'Three-seat, deep cushions' }
+```
+
+| Field | Meaning |
+|---|---|
+| `type` | Unique id. Saved designs refer to items by this id, so do not rename it once in use |
+| `name`, `desc` | Label and short description in the furniture panel |
+| `cat` | Category. Must match one of the names in `categories` at the bottom of the file |
+| `art` | Which top-down drawing to use. Reuse any key in `ART` (sofa, armchair, bed, rug, plant, and so on), or add a new drawing function to `ART` |
+| `w`, `d` | Width and depth in inches. The plan draws everything to this scale |
+| `price` | Default demo price in dollars. Users can override it in the Budget view |
+| `color` | Default fill color |
+| `layer` | Optional. `0` draws under other pieces (rugs), `2` draws on top (plants). Default is `1` |
+
+To add a piece, copy an entry, give it a new `type`, and adjust the rest. It appears in the panel, the planner, and the budget automatically.
+
+### Colors and finishes (`js/catalog.js`)
+
+- `PAINTS`: wall swatches as `{ name, hex }`.
+- `FLOORS`: floor finishes as `{ id, name, cost, tone }`. `cost` is the installed price per sq ft used in the budget.
+- `FLOOR_TONES`: the small floor tone swatches.
+- `COMBOS`: the one-tap Modern pairings. `floor` must be an `id` from `FLOORS`.
+- `STYLES`: the six design styles on the Room tab, each with a wall color, floor, tone, and accent colors.
+- `ROOM_PRESETS`: room types with default width and length in feet.
+
+### Starting values (`js/store.js`)
+
+`defaults()` sets the starting room size (in inches), colors, budget target, sales tax, paint price per gallon, and default extra costs. `sample()` sets the sample design's target.
+
+### Sample design and mood board (`js/assets.js`)
+
+`sampleItems()` places the sample furniture (positions in inches from the top left corner of the room). `sampleMood()` builds the sample mood board. `materials` and `inspiration` hold the demo swatches and illustrations offered in the mood board library.
+
+### Budget assumptions (`js/budget.js`)
+
+`COVERAGE` (sq ft per gallon), `COATS`, and `OPENINGS` (share of wall area taken by doors and windows) drive the paint estimate.
+
+### Look and feel (`css/styles.css`)
+
+Brand colors, radii, shadows, and fonts are CSS variables at the top of the file under `:root`. For example, change `--clay` to swap the accent color, or `--serif` and `--sans` to change type. Responsive rules are grouped near the end, with breakpoints at 1440, 1280, 1120, 960, and 760 pixels.
+
+## Deploy
+
+The repository is plain static files, so any static host works (xCloud, Netlify, GitHub Pages, S3). Upload the folder as is. The live demo redeploys automatically on every push to the `main` branch.
 
 ## Project structure
 
