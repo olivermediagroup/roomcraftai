@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#F5F5F7">
   <meta name="description" content="RoomCraft AI is a browser-based interior design studio. Plan a room, furnish it, choose finishes, collect inspiration, and track your budget.">
   <title>RoomCraft | Interior Design Studio</title>
-  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261129c">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261129c">
+  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261129d">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261129d">
   <style>.brand-logo{height:48px;width:auto;display:block}</style>
-  <link rel="stylesheet" href="css/styles.css?v=20261129c">
+  <link rel="stylesheet" href="css/styles.css?v=20261129d">
 </head>
 <body>
   <!-- Icon sprite -->
@@ -47,13 +47,14 @@
       <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol>
       <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></symbol>
       <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+      <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
       <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></symbol>
     </defs>
   </svg>
 
   <header class="topbar">
     <a class="brand" href="#" aria-label="RoomCraft Interior Design Studio home">
-      <img class="brand-logo" src="assets/logo.png?v=20261129c" width="542" height="168" alt="RoomCraft Interior Design Studio">
+      <img class="brand-logo" src="assets/logo.png?v=20261129d" width="542" height="168" alt="RoomCraft Interior Design Studio">
     </a>
 
     <nav class="mainnav" aria-label="Primary">
@@ -203,7 +204,7 @@
         <div class="selbar" id="selbar" hidden>
           <div class="selbar-info">
             <span class="selbar-thumb" id="selThumb"></span>
-            <span><strong id="selName"></strong><small id="selMeta"></small></span>
+            <span><label class="selname" title="Click to rename this piece"><input id="selName" type="text" maxlength="40" spellcheck="false" autocomplete="off" aria-label="Piece label, click to rename"><svg class="ic"><use href="#i-pen"/></svg></label><small id="selMeta"></small></span>
           </div>
           <div class="selbar-actions">
             <label class="colorchip" title="Item color"><input type="color" id="selColor" aria-label="Item color"><span id="selColorDot"></span></label>
@@ -214,7 +215,7 @@
             <button class="iconbtn danger" data-sel="del" title="Remove (Delete)" aria-label="Remove"><svg class="ic"><use href="#i-trash"/></svg></button>
           </div>
         </div>
-        <p class="stage-foot">Drag the round handle to rotate, or a corner to resize (Shift keeps proportions). Arrow keys nudge the selected piece, Shift moves a full foot.</p>
+        <p class="stage-foot">Drag the round handle to rotate, or a corner to resize (Shift keeps proportions). Click the name below, or double-click a piece, to rename it. Arrow keys nudge the selected piece, Shift moves a full foot.</p>
         </div>
       </section>
     </section>
@@ -404,14 +405,14 @@
   <input type="file" id="importFile" accept="application/json,.json" hidden>
   <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
-  <script src="js/util.js?v=20261129c"></script>
-  <script src="js/catalog.js?v=20261129c"></script>
-  <script src="js/assets.js?v=20261129c"></script>
-  <script src="js/store.js?v=20261129c"></script>
-  <script src="js/planner.js?v=20261129c"></script>
-  <script src="js/moodboard.js?v=20261129c"></script>
-  <script src="js/budget.js?v=20261129c"></script>
-  <script src="js/dashboard.js?v=20261129c"></script>
-  <script src="js/app.js?v=20261129c"></script>
+  <script src="js/util.js?v=20261129d"></script>
+  <script src="js/catalog.js?v=20261129d"></script>
+  <script src="js/assets.js?v=20261129d"></script>
+  <script src="js/store.js?v=20261129d"></script>
+  <script src="js/planner.js?v=20261129d"></script>
+  <script src="js/moodboard.js?v=20261129d"></script>
+  <script src="js/budget.js?v=20261129d"></script>
+  <script src="js/dashboard.js?v=20261129d"></script>
+  <script src="js/app.js?v=20261129d"></script>
 </body>
 </html>

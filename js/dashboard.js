@@ -67,7 +67,7 @@
       var ox = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1), oy = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);
       if (ox > 3 && oy > 3) hit = [solid[i], solid[j]];
     }
-    if (hit) out.push(['warn', C.byType[hit[0].type].name + ' overlaps ' + C.byType[hit[1].type].name + '. Give pieces some space.']);
+    if (hit) out.push(['warn', RC.planner.label(hit[0]) + ' overlaps ' + RC.planner.label(hit[1]) + '. Give pieces some space.']);
 
     if (Math.abs(U.luma(s.colors.wall) - U.luma(s.colors.floorTone)) < 0.06) out.push(['info', 'Walls and floor are close in value. A darker floor or lighter wall adds depth.']);
 
@@ -167,9 +167,9 @@
     else list.innerHTML = s.items.slice().sort(function (a, b) { return RC.budget.unitPrice(b.type) - RC.budget.unitPrice(a.type); }).map(function (it) {
       var d = C.byType[it.type];
       return '<li data-id="' + it.id + '"' + (it.id === sel ? ' class="is-active"' : '') + '><button class="di-main" data-pick>' + C.thumb(it.type, colorOf(it)) +
-        '<span><strong>' + U.esc(d.name) + '</strong><small>' + d.cat + ' <span class="pill pill-demo xs">Demo</span></small></span></button>' +
+        '<span><strong>' + U.esc(RC.planner.label(it)) + '</strong><small>' + (it.label ? U.esc(d.name) + ' | ' : '') + d.cat + ' <span class="pill pill-demo xs">Demo</span></small></span></button>' +
         '<span class="di-price">' + U.money(RC.budget.unitPrice(it.type)) + '</span>' +
-        '<button class="iconbtn sm" data-del aria-label="Remove ' + U.esc(d.name) + '"><svg class="ic"><use href="#i-x"/></svg></button></li>';
+        '<button class="iconbtn sm" data-del aria-label="Remove ' + U.esc(RC.planner.label(it)) + '"><svg class="ic"><use href="#i-x"/></svg></button></li>';
     }).join('');
 
     document.getElementById('dashTips').innerHTML = tips(s, r).map(function (t) {

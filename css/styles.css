@@ -1022,3 +1022,14 @@ h1 em, h2 em { font-style: normal; font-weight: 700; background: var(--grad); -w
 .stage-dock .stage-foot { margin: 0; }
 .selbar:not([hidden]) + .stage-foot { display: none; }
 @media (max-width: 760px) { .stage-dock { min-height: 0; margin-top: 0; display: block; } .plan-wrap { height: auto; } }
+
+/* editable piece label in the selection bar */
+.selname { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; cursor: text; }
+.selname input { font: 600 14.4px/1.2 var(--serif); color: var(--ink); background: transparent; border: 0; border-radius: 6px; padding: 2px 4px; margin: -2px -4px; width: 15ch; min-width: 0; text-overflow: ellipsis; outline: none; transition: background .2s, box-shadow .2s; }
+.selname input::placeholder { color: var(--muted); font-weight: 500; }
+.selname:hover input { background: var(--clay-soft); }
+.selname input:focus { background: #FFFFFF; box-shadow: 0 0 0 2px var(--clay); text-overflow: clip; }
+.selname .ic { width: 13px; height: 13px; flex: none; color: var(--muted); margin-left: 4px; transition: color .2s; }
+.selname:hover .ic, .selname input:focus + .ic { color: var(--clay); }
+.plan .item-label.is-custom text { font-weight: 600; }
+@media (max-width: 760px) { .selname input { font-size: 16px; width: 12ch; } }

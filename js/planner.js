@@ -73,7 +73,7 @@
     if (s.ui.grid) html += '<rect class="grid" x="0" y="0" width="' + W + '" height="' + L + '" fill="url(#gridPat)" pointer-events="none"/>';
 
     html += scaleBar();
-    html += '<g id="itemsLayer"></g><g id="guideLayer" pointer-events="none"></g><g id="selLayer"></g>';
+    html += '<g id="itemsLayer"></g><g id="labelLayer" pointer-events="none"></g><g id="guideLayer" pointer-events="none"></g><g id="selLayer"></g>';
     svg.innerHTML = html;
     renderItems();
     renderSelection();
@@ -109,24 +109,40 @@
     return out + '</g>';
   }
 
+  function label(it) { return (it.label && String(it.label).trim()) || def(it).name; }
+  P.label = function (it) { return label(it); };
+
   function sortedItems() {
     return store.state.items.slice().sort(function (a, b) { return def(a).layer - def(b).layer; });
   }
 
   function itemMarkup(it) {
     var d = def(it), z = size(it), fs = geo.fs, rot = it.rot || 0;
-    var out = '<g class="item' + (it.id === selectedId ? ' is-selected' : '') + (it.id === justAdded ? ' is-new' : '') + '" data-id="' + it.id + '" transform="translate(' + it.x.toFixed(2) + ' ' + it.y.toFixed(2) + ') rotate(' + rot + ')" tabindex="0" role="button" aria-label="' + U.esc(d.name) + '">';
+    var out = '<g class="item' + (it.id === selectedId ? ' is-selected' : '') + (it.id === justAdded ? ' is-new' : '') + '" data-id="' + it.id + '" transform="translate(' + it.x.toFixed(2) + ' ' + it.y.toFixed(2) + ') rotate(' + rot + ')" tabindex="0" role="button" aria-label="' + U.esc(label(it)) + '">';
     out += '<rect class="hit" x="' + (-z.w / 2) + '" y="' + (-z.d / 2) + '" width="' + z.w + '" height="' + z.d + '" fill="transparent"/>';
     out += '<g class="pop"><g filter="url(#itemShadow)" transform="translate(' + (-z.w / 2) + ' ' + (-z.d / 2) + ')">' + C.art(it.type, z.w, z.d, itemColor(it)) + '</g></g>';
-    if (store.state.ui.labels) {
-      out += '<g class="item-label" transform="rotate(' + (-rot) + ')"><text text-anchor="middle" dy="0.35em" font-size="' + (fs * 0.78).toFixed(2) + '">' + U.esc(d.name) + '</text></g>';
-    }
     return out + '</g>';
   }
 
   function renderItems() {
     var layer = svg.querySelector('#itemsLayer');
-    layer.innerHTML = sortedItems().map(itemMarkup).join('');
+    var items = sortedItems();
+    layer.innerHTML = items.map(itemMarkup).join('');
+    /* labels sit above every piece so a rug's name is never hidden under the table on it */
+    svg.querySelector('#labelLayer').innerHTML = items.filter(function (it) { return store.state.ui.labels || it.label; }).map(labelMarkup).join('');
+  }
+  /* floor-layer pieces (rugs) put their name in the upper left corner, clear of whatever sits on them */
+  function labelPos(it) {
+    var x = it.x, y = it.y;
+    if (def(it).layer === 0) {
+      var z = size(it), a = (it.rot || 0) * Math.PI / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+      var hx = z.w / 2 * c + z.d / 2 * sn, hy = z.d / 2 * c + z.w / 2 * sn;
+      x = it.x - Math.max(0, hx - geo.fs * 0.9); y = it.y - Math.max(0, hy - geo.fs * 1.1);
+    }
+    return 'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ')';
+  }
+  function labelMarkup(it) {
+    return '<g class="item-label' + (it.label ? ' is-custom' : '') + '" data-for="' + it.id + '" transform="' + labelPos(it) + '"><text text-anchor="' + (def(it).layer === 0 ? 'start' : 'middle') + '" dy="0.35em" font-size="' + (geo.fs * 0.78).toFixed(2) + '">' + U.esc(label(it)) + '</text></g>';
   }
 
   function renderSelection() {
@@ -158,8 +174,9 @@
     var g = svg.querySelector('.item[data-id="' + it.id + '"]');
     if (g) {
       g.setAttribute('transform', t);
-      var lbl = g.querySelector('.item-label'); if (lbl) lbl.setAttribute('transform', 'rotate(' + (-(it.rot || 0)) + ')');
     }
+    var lbl = svg.querySelector('#labelLayer [data-for="' + it.id + '"]');
+    if (lbl) lbl.setAttribute('transform', labelPos(it));
     var sel = svg.querySelector('#selLayer .sel');
     if (sel) {
       sel.setAttribute('transform', t);
@@ -193,7 +210,9 @@
     var d = def(it), z = size(it), price = RC.budget.unitPrice(it.type), col = itemColor(it);
     bar.hidden = false;
     document.getElementById('selThumb').innerHTML = C.thumb(it.type, col);
-    document.getElementById('selName').textContent = d.name;
+    var nm = document.getElementById('selName');
+    nm.placeholder = d.name;
+    if (document.activeElement !== nm || nm.getAttribute('data-for') !== it.id) { nm.value = label(it); nm.setAttribute('data-for', it.id); }
     var resized = !!(it.w || it.d);
     document.getElementById('selMeta').textContent = U.ftin(z.w) + ' x ' + U.ftin(z.d) + (resized ? ' (resized)' : '') + '  |  ' + U.money(price) + '  |  Demo item';
     document.getElementById('selReset').hidden = !resized;
@@ -250,7 +269,17 @@
   P.resetSize = function (id) {
     var it = findItem(id); if (!it) return;
     store.update(function () { delete it.w; delete it.d; clampItem(it); }, { reason: 'items' });
-    U.toast(def(it).name + ' back to catalog size');
+    U.toast(label(it) + ' back to catalog size');
+  };
+  P.rename = function (id, text, history) {
+    var it = findItem(id); if (!it) return;
+    var v = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    store.update(function () { if (v && v !== def(it).name) it.label = v; else delete it.label; }, { reason: 'items', history: history });
+  };
+  P.editLabel = function (id) {
+    if (id) P.select(id);
+    var nm = document.getElementById('selName');
+    if (nm && !document.getElementById('selbar').hidden) { nm.focus(); nm.select(); }
   };
   P.nudge = function (id, dx, dy) {
     var it = findItem(id); if (!it) return;
@@ -258,6 +287,7 @@
   };
 
   /* ---------- pointer interactions on the plan ---------- */
+  var lastTap = null;
   function onDown(e) {
     if (drag || pdrag) return;
     if (e.button != null && e.button > 0) return;
@@ -282,6 +312,10 @@
     } else if (g) {
       var id = g.getAttribute('data-id'), it2 = findItem(id);
       if (!it2) return;
+      /* double click or double tap on a piece opens its name for editing */
+      var now = Date.now();
+      if (lastTap && lastTap.id === id && now - lastTap.t < 420) { lastTap = null; e.preventDefault(); setTimeout(function () { P.editLabel(id); }, 0); return; }
+      lastTap = { id: id, t: now };
       if (selectedId !== id) P.select(id);
       drag = { mode: 'move', id: id, pid: e.pointerId, sx: p.x, sy: p.y, ox: it2.x, oy: it2.y, started: false, it: it2, cx: e.clientX, cy: e.clientY };
     } else {
@@ -297,7 +331,7 @@
     var p = toSvg(e.clientX, e.clientY), it = drag.it, snap = store.state.ui.snap;
     if (!drag.started) {
       if (drag.mode === 'move' && Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) < 3) return;
-      drag.started = true;
+      drag.started = true; lastTap = null;
       store.checkpoint();
       wrap.classList.add('is-dragging');
     }
@@ -344,7 +378,7 @@
     drawGuides(null);
     try { svg.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     if (was.started) { store.persist(); store.emit('items'); }
-    if (was.started && was.mode === 'resize') { var z = size(was.it); U.toast(def(was.it).name + ' resized to ' + U.ftin(z.w) + ' x ' + U.ftin(z.d)); }
+    if (was.started && was.mode === 'resize') { var z = size(was.it); U.toast(label(was.it) + ' resized to ' + U.ftin(z.w) + ' x ' + U.ftin(z.d)); }
   }
 
   /* ---------- drag from the furniture panel ---------- */
@@ -482,6 +516,26 @@
         if (a === 'del') P.removeItem(selectedId);
         if (a === 'reset') P.resetSize(selectedId);
       });
+    });
+    var nm = document.getElementById('selName'), nameStarted = false, nameBefore = '';
+    nm.addEventListener('focus', function () { nameStarted = false; nameBefore = nm.value; });
+    nm.addEventListener('input', function () {
+      var id = nm.getAttribute('data-for'); if (!id) return;
+      P.rename(id, nm.value, !nameStarted); nameStarted = true;
+    });
+    nm.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); nm.blur(); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (nameStarted) P.rename(nm.getAttribute('data-for'), nameBefore, false); nm.blur(); }
+    });
+    nm.addEventListener('blur', function () {
+      var id = nm.getAttribute('data-for'), it = id && findItem(id);
+      if (it) nm.value = label(it);
+      if (nameStarted && it) U.toast(it.label ? 'Renamed to ' + it.label : 'Name reset to ' + def(it).name);
+      nameStarted = false;
+    });
+    svg.addEventListener('dblclick', function (e) {
+      var g = e.target.closest && e.target.closest('.item');
+      if (g) { e.preventDefault(); P.editLabel(g.getAttribute('data-id')); }
     });
     var ci = document.getElementById('selColor'), colorStarted = false;
     ci.addEventListener('input', function () {
