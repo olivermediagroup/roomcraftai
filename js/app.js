@@ -100,6 +100,12 @@
   /* ---------- colors and finishes ---------- */
   function renderFinish() {
     var s = store.state, wall = U.normHex(s.colors.wall), tone = U.normHex(s.colors.floorTone);
+    document.getElementById('colorCombos').innerHTML = C.combos.map(function (c) {
+      var on = U.normHex(c.wall) === wall && s.colors.floor === c.floor && U.normHex(c.tone) === tone;
+      return '<button class="combo' + (on ? ' is-on' : '') + '" data-combo="' + c.id + '" aria-pressed="' + on + '">' +
+        '<span class="combo-chip"><i style="background:' + c.wall + '"></i>' + C.floorSwatchSvg(c.floor, c.tone) + '</span>' +
+        '<span class="combo-txt"><strong>' + c.name + '</strong><small>' + c.note + '</small></span></button>';
+    }).join('');
     document.getElementById('wallSwatches').innerHTML = C.paints.map(function (p) {
       var on = U.normHex(p.hex) === wall;
       return '<button class="swatch' + (on ? ' is-on' : '') + '" style="--c:' + p.hex + '" data-wall="' + p.hex + '" title="' + p.name + '" aria-label="' + p.name + '" aria-pressed="' + on + '"><span>' + p.name + '</span></button>';
@@ -221,6 +227,14 @@
         s.colors.floor = f.id; if (!keepTone) s.colors.floorTone = f.tone;
         s.budget.floorPrice = null;
       }, { reason: 'colors' });
+    });
+    document.getElementById('colorCombos').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-combo]'); if (!b) return;
+      var c = C.combos.filter(function (x) { return x.id === b.getAttribute('data-combo'); })[0];
+      store.update(function (s) {
+        s.colors.wall = c.wall; s.colors.floor = c.floor; s.colors.floorTone = c.tone; s.budget.floorPrice = null;
+      }, { reason: 'colors' });
+      U.toast(c.name + ' applied');
     });
     document.getElementById('floorSwatches').addEventListener('click', function (e) {
       var b = e.target.closest('[data-tone]'); if (!b) return;

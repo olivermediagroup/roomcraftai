@@ -31,7 +31,7 @@
         '<button class="btn btn-sm btn-glass" data-apply="wall">Use on walls</button></div>' + cap + '</figure>';
     }
     return '<figure class="mcard mcard-note" data-id="' + m.id + '"' + st + '>' + head +
-      '<div class="mnote"><span class="mnote-mark">Note</span><textarea class="mtext" rows="6" placeholder="Write a note..." aria-label="Note">' + U.esc(m.text || '') + '</textarea></div>' + cap + '</figure>';
+      '<div class="mnote"><span class="mnote-mark">Style note</span><textarea class="mtext" rows="6" placeholder="Describe the mood, materials, and details to keep..." aria-label="Style note">' + U.esc(m.text || '') + '</textarea></div>' + cap + '</figure>';
   }
 
   /* Placeholder tiles that invite the next addition */
@@ -40,7 +40,7 @@
     if (f === 'All' || f === 'Inspiration') out += '<button class="mslot mslot-image" data-slot="upload"><span class="mslot-art"><svg class="ic"><use href="#i-image"/></svg></span><strong>Add inspiration</strong><small>Upload, drop, or paste an image</small></button>';
     if (f === 'All' || f === 'Material') out += '<button class="mslot mslot-material" data-slot="material"><span class="mslot-chips"><i></i><i></i><i></i></span><strong>Add a material</strong><small>Wood, stone, textile, metal</small></button>';
     if (f === 'All' || f === 'Color') out += '<button class="mslot mslot-color" data-slot="color"><span class="mslot-fan"><i></i><i></i><i></i><i></i></span><strong>Add a color</strong><small>Paint or accent</small></button>';
-    if (f === 'Note') out += '<button class="mslot mslot-note" data-slot="note"><span class="mslot-art"><svg class="ic"><use href="#i-note"/></svg></span><strong>Add a note</strong><small>Capture the design intent</small></button>';
+    if (f === 'All' || f === 'Note') out += '<button class="mslot mslot-note" data-slot="note"><span class="mslot-art"><svg class="ic"><use href="#i-note"/></svg></span><strong>Add a style note</strong><small>Capture the design intent</small></button>';
     return out;
   }
 
@@ -66,7 +66,7 @@
     var counts = {}; s.mood.forEach(function (m) { counts[m.tag] = (counts[m.tag] || 0) + 1; });
     document.getElementById('moodFilters').innerHTML = FILTERS.map(function (x) {
       var n = x === 'All' ? s.mood.length : (counts[x] || 0);
-      return '<button class="chip' + (x === f ? ' is-on' : '') + '" data-filter="' + x + '">' + x + ' <span>' + n + '</span></button>';
+      return '<button class="chip' + (x === f ? ' is-on' : '') + '" data-filter="' + x + '">' + (x === 'Note' ? 'Style notes' : x) + ' <span>' + n + '</span></button>';
     }).join('');
     renderStrips(s);
     var list = visible(s);
@@ -183,7 +183,16 @@
     }).join('') + A.inspiration.map(function (m) {
       return '<button type="button" class="mat-item insp" data-insp="' + m.id + '"><img src="' + A.inspirationUri(m.id) + '" alt=""><span><strong>' + m.name + '</strong><small>Demo inspiration</small></span></button>';
     }).join('');
-    document.getElementById('moodAddMaterial').addEventListener('click', function () { dlgMat.showModal(); });
+    function openLib(mode) {
+      dlgMat.setAttribute('data-mode', mode);
+      document.getElementById('matLibTitle').textContent = mode === 'inspiration' ? 'Inspiration cards' : 'Material library';
+      document.getElementById('matLibNote').textContent = mode === 'inspiration'
+        ? 'Sample room illustrations drawn for this demo. Tap any to pin it, or upload your own images from the board.'
+        : 'Sample material swatches drawn for this demo. Tap any to add it to your board.';
+      dlgMat.showModal();
+    }
+    document.getElementById('moodAddMaterial').addEventListener('click', function () { openLib('material'); });
+    document.getElementById('moodAddInspiration').addEventListener('click', function () { openLib('inspiration'); });
     lib.addEventListener('click', function (e) {
       var b = e.target.closest('.mat-item'); if (!b) return;
       var mat = b.getAttribute('data-mat'), insp = b.getAttribute('data-insp');
@@ -213,8 +222,9 @@
 
     /* Note */
     document.getElementById('moodAddNote').addEventListener('click', function () {
-      add({ kind: 'note', title: 'Note', text: '', tag: 'Note' });
-      setTimeout(function () { var t = board.querySelector('.mtext'); if (t) t.focus(); }, 30);
+      var st = C.styleById[store.state.room.style];
+      add({ kind: 'note', title: st ? st.name + ' direction' : 'Style note', text: st ? st.name + ': ' + st.desc.toLowerCase() + '. ' : '', tag: 'Note' });
+      setTimeout(function () { var t = board.querySelector('.mtext'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 30);
     });
 
     /* Card interactions */

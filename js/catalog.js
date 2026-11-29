@@ -230,6 +230,16 @@
     { id: 'carpet', name: 'Wool carpet', cost: 6, tone: '#D9CDBB' }
   ];
   var floorById = {}; FLOORS.forEach(function (f) { floorById[f.id] = f; });
+  /* ---------- Curated wall and floor pairings (demo) ---------- */
+  var COMBOS = [
+    { id: 'linen-oak', name: 'Linen and Oak', note: 'Warm, bright, timeless', wall: '#F4EEE4', floor: 'oak', tone: '#CFAE86' },
+    { id: 'rice-concrete', name: 'Rice Paper and Concrete', note: 'Soft gallery minimal', wall: '#EDE6DA', floor: 'concrete', tone: '#BDB5A9' },
+    { id: 'sage-parquet', name: 'Sage and Walnut Parquet', note: 'Grounded, organic', wall: '#B7BEA6', floor: 'parquet', tone: '#9C6B43' },
+    { id: 'terracotta-terrazzo', name: 'Terracotta and Terrazzo', note: 'Sunny, modern Mediterranean', wall: '#C98E6B', floor: 'terrazzo', tone: '#E9E3D8' },
+    { id: 'slate-tile', name: 'Harbor Slate and Stone', note: 'Cool, calm, coastal', wall: '#7D8B8E', floor: 'tile', tone: '#DDD3C4' },
+    { id: 'espresso-oak', name: 'Espresso and Pale Oak', note: 'Moody, high contrast', wall: '#4A403A', floor: 'oak', tone: '#EFE3CF' }
+  ];
+
   var FLOOR_TONES = ['#EFE3CF', '#DCC6A6', '#CFAE86', '#B8875C', '#9C6B43', '#6E4A32', '#E9E3D8', '#CBC3B7', '#9E978D', '#6B6560'];
 
   /* SVG <pattern> for a floor. Units are inches when patternUnits=userSpaceOnUse */
@@ -306,7 +316,7 @@
 
   RC.catalog = {
     items: ITEMS, byType: byType, art: art, thumb: thumb,
-    paints: PAINTS, floors: FLOORS, floorById: floorById, floorTones: FLOOR_TONES,
+    paints: PAINTS, floors: FLOORS, floorById: floorById, floorTones: FLOOR_TONES, combos: COMBOS,
     floorPattern: floorPattern, floorSwatchSvg: floorSwatchSvg,
     styles: STYLES, styleById: styleById, roomPresets: ROOM_PRESETS,
     categories: ['All', 'Seating', 'Tables', 'Bedroom', 'Storage', 'Lighting', 'Rugs', 'Decor'],

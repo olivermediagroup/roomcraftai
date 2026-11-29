@@ -151,6 +151,12 @@
         <!-- Colors and finishes -->
         <div class="tool-pane" data-pane="finish" hidden>
           <div class="pane-head">
+            <h2>Modern pairings <span class="pill pill-demo">Demo</span></h2>
+            <p>One tap sets walls and floor together. Fine tune below.</p>
+          </div>
+          <div class="combos" id="colorCombos"></div>
+
+          <div class="pane-head mt">
             <h2>Walls</h2>
             <p>Demo paint colors. Pick a swatch or mix your own.</p>
           </div>
@@ -235,9 +241,10 @@
               <input type="file" id="moodFiles" accept="image/*" multiple hidden>
             </label>
             <button class="btn" id="moodAddUrl"><svg class="ic"><use href="#i-link"/></svg>Link</button>
+            <button class="btn" id="moodAddInspiration"><svg class="ic"><use href="#i-image"/></svg>Inspiration</button>
             <button class="btn" id="moodAddMaterial"><svg class="ic"><use href="#i-grid"/></svg>Material</button>
             <button class="btn" id="moodAddColor"><svg class="ic"><use href="#i-palette"/></svg>Color</button>
-            <button class="btn" id="moodAddNote"><svg class="ic"><use href="#i-note"/></svg>Note</button>
+            <button class="btn" id="moodAddNote"><svg class="ic"><use href="#i-note"/></svg>Style note</button>
           </div>
         </div>
         <div class="mood-board" id="moodBoard" aria-live="polite"></div>
@@ -318,8 +325,15 @@
           <span>Estimated total</span>
           <strong id="dashTotal">$0</strong>
         </div>
+        <span class="dash-delta" id="dashDelta" aria-live="polite"></span>
         <div class="meter" id="dashMeter"><span></span></div>
         <p class="muted small" id="dashBudgetNote"></p>
+        <label class="dash-target"><span>Target</span><input type="number" id="dashTarget" min="0" step="100" inputmode="numeric" placeholder="Set a target" aria-label="Budget target in dollars"></label>
+      </div>
+
+      <div class="dash-section">
+        <div class="dash-section-head"><h3>Running budget</h3><button class="linkbtn" id="dashBudgetLink">Full breakdown</button></div>
+        <ul class="cat-bars" id="dashCats"></ul>
       </div>
 
       <div class="dash-section">
@@ -360,8 +374,8 @@
 
   <dialog class="modal" id="dlgMaterial">
     <form method="dialog">
-      <h3>Material library <span class="pill pill-demo">Demo</span></h3>
-      <p class="muted">Sample material swatches drawn for this demo. Tap any to add it to your board.</p>
+      <h3><span id="matLibTitle">Material library</span> <span class="pill pill-demo">Demo</span></h3>
+      <p class="muted" id="matLibNote">Sample material swatches drawn for this demo. Tap any to add it to your board.</p>
       <div class="material-lib" id="materialLib"></div>
       <div class="modal-actions"><button class="btn" value="cancel">Done</button></div>
     </form>

@@ -93,7 +93,8 @@
     })(t0);
   }
 
-  D.render = function () {
+  var lastTotal = null, deltaTimer = null;
+  D.render = function (reason) {
     var s = store.state, r = RC.budget.compute(s), st = C.styleById[s.room.style];
     document.getElementById('dashRoom').textContent = s.room.name || 'Untitled room';
     document.getElementById('dashTags').innerHTML =
@@ -111,6 +112,32 @@
       '<div><strong>' + cover + '%</strong><span>floor used</span></div>';
 
     countTo(document.getElementById('dashTotal'), r.total);
+
+    /* change since the last render, shown as a small floating chip */
+    if (lastTotal != null && reason !== 'replace' && Math.round(r.total) !== Math.round(lastTotal)) {
+      var dEl = document.getElementById('dashDelta'), diff = r.total - lastTotal;
+      dEl.textContent = (diff > 0 ? '+' : '-') + U.money(Math.abs(diff));
+      dEl.className = 'dash-delta ' + (diff > 0 ? 'is-up' : 'is-down');
+      void dEl.offsetWidth; dEl.classList.add('show');
+      clearTimeout(deltaTimer); deltaTimer = setTimeout(function () { dEl.classList.remove('show'); }, 1800);
+    }
+    lastTotal = r.total;
+
+    var tIn = document.getElementById('dashTarget');
+    if (document.activeElement !== tIn) tIn.value = r.target || '';
+
+    /* running budget by category */
+    var cats = {}, catOrder = [];
+    r.lines.forEach(function (l) { if (!cats[l.cat]) { cats[l.cat] = { name: l.cat, total: 0, qty: 0 }; catOrder.push(l.cat); } cats[l.cat].total += l.total; cats[l.cat].qty += l.qty; });
+    var rows = catOrder.map(function (k) { return cats[k]; }).sort(function (a, b) { return b.total - a.total; });
+    if (r.finishes) rows.push({ name: 'Finishes', total: r.finishes, sub: [r.paint.on ? 'Paint' : '', r.floor.on ? 'Flooring' : ''].filter(Boolean).join(' and ') });
+    if (r.extras + r.tax) rows.push({ name: 'Other and tax', total: r.extras + r.tax, sub: 'Tax ' + (Number(s.budget.tax) || 0) + '%' + (r.extras ? ' plus extras' : '') });
+    var peak = rows.reduce(function (a, x) { return Math.max(a, x.total); }, 0) || 1;
+    document.getElementById('dashCats').innerHTML = rows.length ? rows.map(function (x) {
+      var sub = x.sub != null ? x.sub : x.qty + ' piece' + (x.qty === 1 ? '' : 's');
+      return '<li><div class="cat-row"><span><strong>' + U.esc(x.name) + '</strong><small>' + U.esc(sub) + '</small></span><em>' + U.money(x.total) + '</em></div>' +
+        '<div class="cat-bar"><span style="width:' + (x.total / peak * 100).toFixed(1) + '%"></span></div></li>';
+    }).join('') : '<li class="empty">Add furniture to see where the budget goes.</li>';
     document.getElementById('stageStats').innerHTML =
       '<div class="stat"><span>Pieces</span><strong>' + s.items.length + '</strong></div>' +
       '<div class="stat"><span>Floor used</span><strong>' + cover + '%</strong></div>' +
@@ -122,7 +149,7 @@
     meter.classList.toggle('is-near', r.target && r.remaining >= 0 && r.pct > 0.85);
     document.getElementById('dashBudgetNote').textContent = r.target
       ? (r.remaining < 0 ? U.money(-r.remaining) + ' over a ' + U.money(r.target) + ' target' : U.money(r.remaining) + ' remaining of ' + U.money(r.target))
-      : 'Set a target in the Budget view';
+      : 'Set a target below to track what is left';
 
     /* palette */
     var cols = [{ c: s.colors.wall, n: 'Walls: ' + C.paintName(s.colors.wall) }, { c: s.colors.floorTone, n: 'Floor: ' + (C.floorById[s.colors.floor] || {}).name }];
@@ -165,7 +192,13 @@
     document.addEventListener('rc:select', function (e) {
       U.$$('#dashItems li[data-id]').forEach(function (li) { li.classList.toggle('is-active', li.getAttribute('data-id') === e.detail); });
     });
-    store.subscribe(function (s, reason) { if (reason !== 'mood') D.render(); });
+    var tIn = document.getElementById('dashTarget');
+    tIn.addEventListener('change', function () {
+      store.update(function (s) { s.budget.target = tIn.value === '' ? null : Math.max(0, Number(tIn.value)); }, { reason: 'budget' });
+    });
+    tIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') tIn.blur(); });
+    document.getElementById('dashBudgetLink').addEventListener('click', function () { RC.app.setView('budget'); });
+    store.subscribe(function (s, reason) { if (reason !== 'mood') D.render(reason); });
     D.render();
   };
 })();

@@ -213,7 +213,7 @@
     store.update(function (s) { s.items.push(it); s.ui.sample = false; }, { reason: 'items' });
     setTimeout(function () { if (justAdded === it.id) justAdded = null; }, 700);
     P.select(it.id);
-    U.toast(d.name + ' added');
+    U.toast(d.name + ' added at ' + U.money(RC.budget ? RC.budget.unitPrice(type) : d.price));
     return it;
   };
   P.removeItem = function (id) {

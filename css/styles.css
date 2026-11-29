@@ -860,3 +860,48 @@ body.is-palette-dragging, body.is-palette-dragging * { cursor: grabbing !importa
   .budget-grid { grid-template-columns: 1fr; }
   .price-in { border: 0; background: none; }
 }
+
+/* ---------- modern wall and floor pairings ---------- */
+.combos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.combo { display: flex; align-items: center; gap: 11px; padding: 7px 10px 7px 7px; border-radius: 16px; border: 1px solid var(--line); background: rgba(250, 246, 240, .75); text-align: left; transition: all .3s var(--ease); min-width: 0; }
+.combo:hover { border-color: var(--line-2); background: var(--surface-solid); transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+.combo.is-on { border-color: var(--ink); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--ink); }
+.combo-chip { position: relative; display: grid; grid-template-rows: 1fr 1fr; width: 44px; height: 44px; border-radius: 12px; overflow: hidden; flex: none; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); }
+.combo-chip i { display: block; }
+.combo-chip svg { width: 100%; height: 100%; display: block; }
+.combo-txt { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.combo-txt strong { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.combo-txt small { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- running budget in the side panel ---------- */
+.dash-delta { position: absolute; left: 14px; top: 57px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; padding: 3px 9px; border-radius: 999px; opacity: 0; transform: translateY(6px); transition: opacity .35s var(--ease), transform .45s var(--ease-spring); pointer-events: none; z-index: 1; }
+.dash-delta.is-up { background: rgba(198, 209, 184, .22); color: #D9E3CC; }
+.dash-delta.is-down { background: rgba(233, 163, 127, .2); color: #F1C1A6; }
+.dash-delta.show { opacity: 1; transform: none; }
+.dash-target { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .12); }
+.dash-target span { font-size: 10px; text-transform: uppercase; letter-spacing: .18em; color: #CDBFAE; font-weight: 600; }
+.dash-target input { width: 120px; height: 32px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .08); color: #FBF8F3; font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; text-align: right; }
+.dash-target input::placeholder { color: rgba(251, 248, 243, .5); }
+.dash-target input:focus { outline: none; border-color: #BF9C5A; background: rgba(255, 255, 255, .12); }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--clay); font-size: 12px; font-weight: 600; letter-spacing: .01em; cursor: pointer; }
+.linkbtn:hover { color: var(--clay-ink); text-decoration: underline; text-underline-offset: 3px; }
+.cat-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 11px; }
+.cat-bars .empty { font-size: 13px; color: var(--muted); }
+.cat-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.cat-row span { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.cat-row strong { font-size: 13px; font-weight: 600; }
+.cat-row small { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.cat-row em { font-style: normal; font-family: var(--serif); font-weight: 600; font-size: 16px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.cat-bar { height: 5px; margin-top: 6px; border-radius: 999px; background: rgba(120, 98, 72, .1); overflow: hidden; }
+.cat-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #D8C3A5, var(--clay)); transition: width .8s var(--ease); }
+
+/* material dialog modes */
+#dlgMaterial[data-mode="material"] .mat-item.insp, #dlgMaterial[data-mode="inspiration"] .mat-item:not(.insp) { display: none; }
+@media print { .dash-target, .dash-delta { display: none !important; } }
+.dash-total .meter { margin-top: 24px; }
+@media (max-width: 1120px) and (min-width: 761px) {
+  .dashboard { display: block; columns: 2; column-gap: 28px; }
+  .dashboard > * { break-inside: avoid; }
+  .dashboard .dash-section:first-of-type, .dashboard .dash-section { margin-top: 0; padding-top: 4px; margin-bottom: 22px; }
+  .dashboard .dash-total { margin-bottom: 22px; }
+}
