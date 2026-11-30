@@ -277,7 +277,7 @@
     window.addEventListener('pointercancel', onUp);
 
     /* File drop (desktop) */
-    var view = document.querySelector('.view-mood'), depth = 0;
+    var view = document.getElementById('moodPanel'), depth = 0;
     view.addEventListener('dragenter', function (e) { if (hasFiles(e)) { depth++; view.classList.add('is-dropping'); e.preventDefault(); } });
     view.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
     view.addEventListener('dragleave', function () { depth = Math.max(0, depth - 1); if (!depth) view.classList.remove('is-dropping'); });
@@ -290,7 +290,7 @@
 
     /* Paste an image while on the mood board */
     document.addEventListener('paste', function (e) {
-      if (!document.getElementById('app').matches('[data-view="mood"]') || U.isTyping(e)) return;
+      if (!document.getElementById('app').matches('[data-view="book"]') || U.isTyping(e)) return;
       var files = Array.prototype.slice.call((e.clipboardData && e.clipboardData.files) || []);
       if (files.length) { e.preventDefault(); M.addFiles(files); }
     });

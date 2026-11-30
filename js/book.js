@@ -77,6 +77,35 @@
     return html + '</article>';
   }
 
+  /* a printable mood board page for one room */
+  var KIND = { image: 'Inspiration', material: 'Material', color: 'Color', note: 'Style note' };
+  function moodPage(s, n, total) {
+    var mood = s.mood || [], seen = {}, cols = [];
+    function addC(c, nm) { var h = U.normHex(c); if (!seen[h] && cols.length < 10) { seen[h] = 1; cols.push({ c: h, n: nm }); } }
+    addC(s.colors.wall, 'Walls: ' + C.paintName(s.colors.wall));
+    addC(s.colors.floorTone, 'Floor: ' + (C.floorById[s.colors.floor] || C.floors[0]).name);
+    mood.filter(function (m) { return m.kind === 'color'; }).forEach(function (m) { addC(m.color, m.title || C.paintName(m.color)); });
+    var notes = mood.filter(function (m) { return m.kind === 'note' && (m.text || '').trim(); });
+    var visual = mood.filter(function (m) { return m.kind === 'image' || m.kind === 'material'; });
+    var colorCards = mood.filter(function (m) { return m.kind === 'color'; });
+    var counts = {}; mood.forEach(function (m) { counts[m.kind] = (counts[m.kind] || 0) + 1; });
+    var sumTxt = ['image', 'material', 'color', 'note'].filter(function (k) { return counts[k]; }).map(function (k) { return counts[k] + ' ' + KIND[k].toLowerCase() + (counts[k] > 1 ? 's' : ''); }).join(', ');
+    var st = C.styleById[s.room.style];
+    var html = '<article class="book-page mood-page" data-room="' + s.id + '">' +
+      '<header class="bp-head"><div><p class="eyebrow">Mood board <span class="sep"></span> Room ' + n + ' of ' + total + (st ? ' <span class="sep"></span> ' + st.name : '') + '</p><h2>' + U.esc(s.room.name || 'Untitled room') + '</h2>' +
+      '<p class="bp-meta">' + (sumTxt || 'No mood board items yet') + '</p></div></header>';
+    html += '<section class="mp-pal"><h3>Palette</h3><ul class="bp-pal mp-pal-row">' + cols.map(function (c) { return '<li><i style="background:' + c.c + '"></i><span>' + U.esc(c.n) + '</span><code>' + c.c + '</code></li>'; }).join('') + '</ul></section>';
+    if (notes.length) html += '<section class="mp-notes"><h3>Design direction</h3>' + notes.map(function (m) { return '<div class="mp-note">' + (m.title ? '<strong>' + U.esc(m.title) + '</strong>' : '') + '<p>' + U.esc(m.text) + '</p></div>'; }).join('') + '</section>';
+    if (visual.length) html += '<section class="mp-vis"><h3>Inspiration and materials</h3><div class="mp-grid">' + visual.map(function (m) {
+      return '<figure class="mp-card mp-' + m.kind + '"><div class="mp-img"><img src="' + U.esc(RC.assets.resolveSrc(m.src)) + '" alt="' + U.esc(m.title || '') + '"></div><figcaption><strong>' + U.esc(m.title || KIND[m.kind]) + '</strong><small>' + KIND[m.kind] + (m.demo ? ', demo' : '') + '</small></figcaption></figure>';
+    }).join('') + '</div></section>';
+    if (colorCards.length) html += '<section class="mp-cols"><h3>Colors</h3><div class="mp-colgrid">' + colorCards.map(function (m) {
+      return '<figure class="mp-col"><i style="background:' + m.color + '"></i><figcaption><strong>' + U.esc(m.title || C.paintName(m.color)) + '</strong><code>' + U.normHex(m.color) + '</code></figcaption></figure>';
+    }).join('') + '</div></section>';
+    return html + '</article>';
+  }
+  B.moodPage = moodPage;
+
   B.render = function () {
     var host = document.getElementById('bookPages'); if (!host) return;
     var p = store.project, rooms = p.rooms, bk = p.book, grand = 0, sums = rooms.map(function (s) { var r = RC.budget.compute(s); grand += r.total; return r; });
@@ -97,8 +126,14 @@
       rooms.map(function (s, i) { var r = sums[i]; return '<tr><td>' + U.esc(s.room.name) + '<small>' + r.count + ' pieces</small></td><td class="num">' + U.money(r.furniture) + '</td><td class="num">' + U.money(r.finishes) + '</td><td class="num">' + U.money(r.extras + r.tax) + '</td><td class="num"><strong>' + U.money(r.total) + '</strong></td><td class="num">' + (r.target ? U.money(r.target) : '') + '</td></tr>'; }).join('') +
       '</tbody><tfoot><tr><td>All rooms</td><td class="num">' + U.money(sums.reduce(function (a, r) { return a + r.furniture; }, 0)) + '</td><td class="num">' + U.money(sums.reduce(function (a, r) { return a + r.finishes; }, 0)) + '</td><td class="num">' + U.money(sums.reduce(function (a, r) { return a + r.extras + r.tax; }, 0)) + '</td><td class="num"><strong>' + U.money(grand) + '</strong></td><td class="num">' + U.money(sums.reduce(function (a, r) { return a + r.target; }, 0)) + '</td></tr></tfoot></table>' +
       '<p class="cover-demo">Estimates use demo prices, the paint and flooring assumptions on each room\'s Budget tab, and each room\'s sales tax.</p></article>';
-    host.innerHTML = cover + rooms.map(function (s, i) { return roomPage(s, i + 1, rooms.length); }).join('') + summary;
-    document.getElementById('bookCount').textContent = (rooms.length + 2) + ' pages, ' + rooms.length + (rooms.length === 1 ? ' room' : ' rooms');
+    /* the active room's mood board is edited live on screen and prints from its static page */
+    var moods = rooms.filter(function (s) { return (s.mood || []).length || s.id === store.state.id; });
+    document.getElementById('bookCover').innerHTML = cover;
+    host.innerHTML = moods.map(function (s) { return moodPage(s, rooms.indexOf(s) + 1, rooms.length).replace('class="book-page mood-page"', 'class="book-page mood-page' + (s.id === store.state.id ? ' is-live' : '') + '"'); }).join('') +
+      rooms.map(function (s, i) { return roomPage(s, i + 1, rooms.length); }).join('') + summary;
+    var pages = 2 + rooms.length + moods.length;
+    document.getElementById('bookCount').textContent = pages + ' pages, ' + rooms.length + (rooms.length === 1 ? ' room' : ' rooms');
+    var nm = document.getElementById('moodRoomName'); if (nm) nm.textContent = (store.state.room.name || 'Untitled room') + (rooms.length > 1 ? ', room ' + (rooms.indexOf(store.state) + 1) + ' of ' + rooms.length : '');
   };
 
   B.init = function () {
@@ -107,6 +142,8 @@
     });
     document.getElementById('bookPrint').addEventListener('click', function () { B.render(); setTimeout(function () { window.print(); }, 50); });
     document.getElementById('bookAddRoom').addEventListener('click', function () { RC.rooms.openAdd(); });
-    store.subscribe(function () { if (document.getElementById('app').getAttribute('data-view') === 'book') B.render(); });
+    var later = U.debounce(function () { if (document.getElementById('app').getAttribute('data-view') === 'book') B.render(); }, 200);
+    store.subscribe(function (s, reason) { if (reason === 'mood') later(); else if (document.getElementById('app').getAttribute('data-view') === 'book') B.render(); });
+    window.addEventListener('beforeprint', function () { if (document.getElementById('app').getAttribute('data-view') === 'book') B.render(); });
   };
 })();

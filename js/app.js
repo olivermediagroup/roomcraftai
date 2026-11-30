@@ -10,6 +10,7 @@
   app.setView = function (v) {
     var main = document.getElementById('app');
     if (v === 'summary' && !window.matchMedia('(max-width: 760px)').matches) v = 'design';
+    if (v === 'mood') v = 'book'; /* the mood board now lives in the design book */
     main.setAttribute('data-view', v);
     U.$$('[data-view]').forEach(function (b) {
       if (b === main) return;

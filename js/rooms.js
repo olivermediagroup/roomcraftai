@@ -86,7 +86,7 @@
       var mv = e.target.closest('[data-move]');
       if (mv) { e.stopPropagation(); store.moveRoom(mv.getAttribute('data-id'), Number(mv.getAttribute('data-move'))); R.render(); return; }
       var pick = e.target.closest('[data-room]');
-      if (pick) { closeMenu(); store.switchRoom(pick.getAttribute('data-room')); if (document.getElementById('app').getAttribute('data-view') === 'book') RC.app.setView('design'); return; }
+      if (pick) { closeMenu(); store.switchRoom(pick.getAttribute('data-room')); return; }
       var a = e.target.closest('[data-raction]'); if (!a) return;
       var act = a.getAttribute('data-raction');
       if (act === 'add') R.openAdd();

@@ -19,10 +19,10 @@
   <meta name="twitter:title" content="RoomCraft | Design Smarter. Live Better.">
   <meta name="twitter:description" content="Plan rooms to scale, furnish them, try finishes, collect inspiration, and track your budget.">
   <meta name="twitter:image" content="https://roomcraftai.1wp.site/assets/og-image.jpg">
-  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261130b">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261130b">
+  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261130c">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261130c">
   <style>.brand-logo{height:48px;width:auto;display:block}</style>
-  <link rel="stylesheet" href="css/styles.css?v=20261130b">
+  <link rel="stylesheet" href="css/styles.css?v=20261130c">
 </head>
 <body>
   <!-- Icon sprite -->
@@ -73,13 +73,12 @@
 
   <header class="topbar">
     <a class="brand" href="#" aria-label="RoomCraft Interior Design Studio home">
-      <img class="brand-logo" src="assets/logo.png?v=20261130b" width="542" height="168" alt="RoomCraft Interior Design Studio">
+      <img class="brand-logo" src="assets/logo.png?v=20261130c" width="542" height="168" alt="RoomCraft Interior Design Studio">
     </a>
 
     <nav class="mainnav" aria-label="Primary">
       <span class="nav-ind" aria-hidden="true"></span>
       <button class="navbtn" data-view="design" aria-current="page"><svg class="ic"><use href="#i-layout"/></svg><span>Design</span></button>
-      <button class="navbtn" data-view="mood"><svg class="ic"><use href="#i-image"/></svg><span>Mood Board</span></button>
       <button class="navbtn" data-view="budget"><svg class="ic"><use href="#i-wallet"/></svg><span>Budget</span></button>
       <button class="navbtn" data-view="book"><svg class="ic"><use href="#i-book"/></svg><span>Design Book</span></button>
     </nav>
@@ -300,39 +299,6 @@
       </section>
     </section>
 
-    <!-- MOOD BOARD VIEW -->
-    <section class="view view-mood" aria-label="Mood board">
-      <div class="panel view-panel">
-        <div class="view-head mood-hero">
-          <div class="hero-copy">
-            <p class="eyebrow">Inspiration</p>
-            <h1>Mood <em>board</em></h1>
-            <p>Collect images, materials, colors, and notes that define the feel of the room. Drag the grip on any card to reorder.</p>
-          </div>
-          <div class="mood-strips">
-            <div class="strip"><span class="strip-label">Palette</span><div class="strip-dots" id="moodPalette"></div></div>
-            <div class="strip"><span class="strip-label">Materials</span><div class="strip-mats" id="moodMaterials"></div></div>
-          </div>
-        </div>
-        <div class="mood-toolbar">
-          <div class="mood-filters chips" id="moodFilters"></div>
-          <div class="mood-actions">
-            <label class="btn btn-primary">
-              <svg class="ic"><use href="#i-upload"/></svg>Upload images
-              <input type="file" id="moodFiles" accept="image/*" multiple hidden>
-            </label>
-            <button class="btn" id="moodAddUrl"><svg class="ic"><use href="#i-link"/></svg>Link</button>
-            <button class="btn" id="moodAddInspiration"><svg class="ic"><use href="#i-image"/></svg>Inspiration</button>
-            <button class="btn" id="moodAddMaterial"><svg class="ic"><use href="#i-grid"/></svg>Material</button>
-            <button class="btn" id="moodAddColor"><svg class="ic"><use href="#i-palette"/></svg>Color</button>
-            <button class="btn" id="moodAddNote"><svg class="ic"><use href="#i-note"/></svg>Style note</button>
-          </div>
-        </div>
-        <div class="mood-board" id="moodBoard" aria-live="polite"></div>
-        <div class="mood-drop" id="moodDrop" aria-hidden="true"><svg class="ic"><use href="#i-upload"/></svg>Drop images to add them to your board</div>
-      </div>
-    </section>
-
     <!-- BUDGET VIEW -->
     <section class="view view-budget" aria-label="Budget">
       <div class="panel view-panel">
@@ -440,7 +406,7 @@
           <div class="hero-copy">
             <p class="eyebrow">Every room, one document</p>
             <h1>Design <em>book</em></h1>
-            <p>A client-ready set of pages: cover, one page per room with the floor plan, wall elevations, palette, and pieces, then a whole-home budget. Print it, or choose Save as PDF in the print dialog.</p>
+            <p>Your mood board and a client-ready set of pages in one place: the cover with the whole-home estimate, the mood board for each room, one page per room with the floor plan, wall elevations, palette, and pieces, then the budget summary. Edit the mood board right here, then print or choose Save as PDF.</p>
           </div>
           <div class="book-actions">
             <button class="btn" id="bookAddRoom"><svg class="ic"><use href="#i-plus"/></svg>Add a room</button>
@@ -454,6 +420,36 @@
           <label class="field"><span>Prepared by</span><input type="text" id="bookDesigner" maxlength="60" placeholder="Designer or studio"></label>
         </div>
       </div>
+      <div class="book-pages book-cover-host" id="bookCover"></div>
+      <div class="panel view-panel view-mood mood-panel" id="moodPanel" aria-label="Mood board">
+        <div class="view-head mood-hero">
+          <div class="hero-copy">
+            <p class="eyebrow">Page 2 <span class="sep"></span> <span id="moodRoomName">Living room</span></p>
+            <h2 class="mood-h">Mood <em>board</em></h2>
+            <p>Collect images, materials, colors, and notes that define the feel of the room. Drag the grip on any card to reorder.</p>
+          </div>
+          <div class="mood-strips">
+            <div class="strip"><span class="strip-label">Palette</span><div class="strip-dots" id="moodPalette"></div></div>
+            <div class="strip"><span class="strip-label">Materials</span><div class="strip-mats" id="moodMaterials"></div></div>
+          </div>
+        </div>
+        <div class="mood-toolbar">
+          <div class="mood-filters chips" id="moodFilters"></div>
+          <div class="mood-actions">
+            <label class="btn btn-primary">
+              <svg class="ic"><use href="#i-upload"/></svg>Upload images
+              <input type="file" id="moodFiles" accept="image/*" multiple hidden>
+            </label>
+            <button class="btn" id="moodAddUrl"><svg class="ic"><use href="#i-link"/></svg>Link</button>
+            <button class="btn" id="moodAddInspiration"><svg class="ic"><use href="#i-image"/></svg>Inspiration</button>
+            <button class="btn" id="moodAddMaterial"><svg class="ic"><use href="#i-grid"/></svg>Material</button>
+            <button class="btn" id="moodAddColor"><svg class="ic"><use href="#i-palette"/></svg>Color</button>
+            <button class="btn" id="moodAddNote"><svg class="ic"><use href="#i-note"/></svg>Style note</button>
+          </div>
+        </div>
+        <div class="mood-board" id="moodBoard" aria-live="polite"></div>
+        <div class="mood-drop" id="moodDrop" aria-hidden="true"><svg class="ic"><use href="#i-upload"/></svg>Drop images to add them to your board</div>
+      </div>
       <div class="book-pages" id="bookPages"></div>
     </section>
   </main>
@@ -461,7 +457,6 @@
   <!-- Mobile tab bar -->
   <nav class="tabbar" aria-label="Sections">
     <button data-view="design" aria-current="page"><svg class="ic"><use href="#i-layout"/></svg><span>Design</span></button>
-    <button data-view="mood"><svg class="ic"><use href="#i-image"/></svg><span>Mood</span></button>
     <button data-view="budget"><svg class="ic"><use href="#i-wallet"/></svg><span>Budget</span></button>
     <button data-view="book"><svg class="ic"><use href="#i-book"/></svg><span>Book</span></button>
     <button data-view="summary"><svg class="ic"><use href="#i-summary"/></svg><span>Summary</span></button>
@@ -581,18 +576,18 @@
   <input type="file" id="importFile" accept="application/json,.json" hidden>
   <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
-  <script src="js/util.js?v=20261130b"></script>
-  <script src="js/catalog.js?v=20261130b"></script>
-  <script src="js/assets.js?v=20261130b"></script>
-  <script src="js/store.js?v=20261130b"></script>
-  <script src="js/planner.js?v=20261130b"></script>
-  <script src="js/walls.js?v=20261130b"></script>
-  <script src="js/rooms.js?v=20261130b"></script>
-  <script src="js/palettes.js?v=20261130b"></script>
-  <script src="js/book.js?v=20261130b"></script>
-  <script src="js/moodboard.js?v=20261130b"></script>
-  <script src="js/budget.js?v=20261130b"></script>
-  <script src="js/dashboard.js?v=20261130b"></script>
-  <script src="js/app.js?v=20261130b"></script>
+  <script src="js/util.js?v=20261130c"></script>
+  <script src="js/catalog.js?v=20261130c"></script>
+  <script src="js/assets.js?v=20261130c"></script>
+  <script src="js/store.js?v=20261130c"></script>
+  <script src="js/planner.js?v=20261130c"></script>
+  <script src="js/walls.js?v=20261130c"></script>
+  <script src="js/rooms.js?v=20261130c"></script>
+  <script src="js/palettes.js?v=20261130c"></script>
+  <script src="js/book.js?v=20261130c"></script>
+  <script src="js/moodboard.js?v=20261130c"></script>
+  <script src="js/budget.js?v=20261130c"></script>
+  <script src="js/dashboard.js?v=20261130c"></script>
+  <script src="js/app.js?v=20261130c"></script>
 </body>
 </html>
