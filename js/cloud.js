@@ -5,7 +5,7 @@
   'use strict';
   var RC = (window.RC = window.RC || {});
   var U = RC.U;
-  var API = 'api/';
+  var API = 'api/index.php';
   var C = (RC.cloud = {});
 
   /* a sign-in link (#join=...) is read before the app routes, then removed from the address bar */
@@ -29,6 +29,8 @@
   /* ---------- talking to the server ---------- */
   function call(method, route, body, extra) {
     var opts = { method: method, credentials: 'same-origin', headers: { 'X-RC': '1' } };
+    /* PUT and DELETE travel as POST: some hosts and firewalls reject the other methods */
+    if (method === 'PUT' || method === 'DELETE') { opts.method = 'POST'; opts.headers['X-RC-Method'] = method; }
     if (body instanceof Blob) { opts.body = body; opts.headers['Content-Type'] = body.type || 'application/octet-stream'; }
     else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
     return fetch(API + '?r=' + route + (extra || ''), opts).then(function (res) {

@@ -11,6 +11,8 @@ header('Cache-Control: no-store');
 header('X-Frame-Options: DENY');
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+/* some web servers and firewalls refuse PUT and DELETE, so the app sends POST and names the real method in a header */
+if ($method === 'POST' && in_array($_SERVER['HTTP_X_RC_METHOD'] ?? '', ['PUT', 'DELETE'], true)) $method = $_SERVER['HTTP_X_RC_METHOD'];
 $route = trim((string)($_GET['r'] ?? ''), '/');
 
 /* cross-site forms cannot set custom headers, so every change must carry this one */
