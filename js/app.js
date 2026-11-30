@@ -10,7 +10,7 @@
   app.setView = function (v) {
     var main = document.getElementById('app');
     if (v === 'summary' && !window.matchMedia('(max-width: 760px)').matches) v = 'design';
-    if (v === 'mood') v = 'book'; /* the mood board now lives in the design book */
+    if (v === 'mood') v = 'book'; /* the moodboard now lives in the design book */
     main.setAttribute('data-view', v);
     U.$$('[data-view]').forEach(function (b) {
       if (b === main) return;
@@ -303,8 +303,8 @@
       if (a === 'add-room') RC.rooms.openAdd();
       if (a === 'import-palette') { app.setView('design'); RC.palettes.open(); }
       if (a === 'print-book') { app.setView('book'); setTimeout(function () { window.print(); }, 120); }
-      if (a === 'load-sample') U.confirm('Load the sample design into this room?', 'This replaces this room\'s layout, wall pieces, budget, and mood board with the demo living room. Your other rooms are not touched. You can undo the layout changes.', 'Load sample').then(function (ok) { if (ok) { store.loadSample(); U.toast('Sample design loaded'); } });
-      if (a === 'new-room') U.confirm('Clear this room?', 'This removes the furniture and wall pieces in this room. Its mood board stays, and your other rooms are not touched. You can undo this.', 'Clear room').then(function (ok) { if (ok) { store.blank(); setTool('room'); app.setView('design'); U.toast('Room cleared'); } });
+      if (a === 'load-sample') U.confirm('Load the sample design into this room?', 'This replaces this room\'s layout, wall pieces, budget, and moodboard with the demo living room. Your other rooms are not touched. You can undo the layout changes.', 'Load sample').then(function (ok) { if (ok) { store.loadSample(); U.toast('Sample design loaded'); } });
+      if (a === 'new-room') U.confirm('Clear this room?', 'This removes the furniture and wall pieces in this room. Its moodboard stays, and your other rooms are not touched. You can undo this.', 'Clear room').then(function (ok) { if (ok) { store.blank(); setTool('room'); app.setView('design'); U.toast('Room cleared'); } });
     });
     document.getElementById('importFile').addEventListener('change', function (e) {
       var f = e.target.files[0]; if (!f) return;

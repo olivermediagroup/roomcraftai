@@ -305,7 +305,7 @@
         '<div class="pal-head"><span class="pal-txt"><strong>' + U.esc(p.name) + '</strong><small>' + (SRC[p.source] || 'Palette') + (p.note ? '  |  ' + U.esc(p.note) : '') + '  |  ' + p.colors.length + ' colors</small></span>' +
         '<span class="pal-acts">' +
         (p.api ? '<button class="iconbtn sm" data-pact="refresh" title="Refresh from the API" aria-label="Refresh ' + U.esc(p.name) + ' from the API"><svg class="ic"><use href="#i-rotate"/></svg></button>' : '') +
-        '<button class="iconbtn sm" data-pact="mood" title="Add all to the mood board" aria-label="Add ' + U.esc(p.name) + ' to the mood board"><svg class="ic"><use href="#i-image"/></svg></button>' +
+        '<button class="iconbtn sm" data-pact="mood" title="Add all to the moodboard" aria-label="Add ' + U.esc(p.name) + ' to the moodboard"><svg class="ic"><use href="#i-image"/></svg></button>' +
         '<button class="iconbtn sm danger" data-pact="del" title="Remove palette" aria-label="Remove ' + U.esc(p.name) + '"><svg class="ic"><use href="#i-trash"/></svg></button>' +
         '</span></div>' +
         '<div class="swatches pal-sw">' + p.colors.map(function (c) {
@@ -446,12 +446,12 @@
         var h = sw.getAttribute('data-phex'), nm = sw.getAttribute('data-pname');
         if (applyTo === 'wall') store.update(function (s) { s.colors.wall = h; }, { reason: 'colors' });
         else if (applyTo === 'floor') store.update(function (s) { s.colors.floorTone = h; }, { reason: 'colors' });
-        else { addToMood([{ hex: h, name: nm }]); U.toast(nm + ' added to the mood board'); }
+        else { addToMood([{ hex: h, name: nm }]); U.toast(nm + ' added to the moodboard'); }
         return;
       }
       var a = e.target.closest('[data-pact]'); if (!a) return;
       var act = a.getAttribute('data-pact');
-      if (act === 'mood') { addToMood(p.colors); U.toast(p.name + ' added to the mood board'); }
+      if (act === 'mood') { addToMood(p.colors); U.toast(p.name + ' added to the moodboard'); }
       if (act === 'refresh') refresh(p);
       if (act === 'del') U.confirm('Remove ' + p.name + '?', 'Rooms that already use these colors keep them. The palette is removed from every room in this project.', 'Remove palette').then(function (ok) {
         if (!ok) return;

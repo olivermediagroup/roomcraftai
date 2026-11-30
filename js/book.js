@@ -77,7 +77,7 @@
     return html + '</article>';
   }
 
-  /* a printable mood board page for one room */
+  /* a printable moodboard page for one room */
   var KIND = { image: 'Inspiration', material: 'Material', color: 'Color', note: 'Style note' };
   function moodPage(s, n, total) {
     var mood = s.mood || [], seen = {}, cols = [];
@@ -92,8 +92,8 @@
     var sumTxt = ['image', 'material', 'color', 'note'].filter(function (k) { return counts[k]; }).map(function (k) { return counts[k] + ' ' + KIND[k].toLowerCase() + (counts[k] > 1 ? 's' : ''); }).join(', ');
     var st = C.styleById[s.room.style];
     var html = '<article class="book-page mood-page" data-room="' + s.id + '">' +
-      '<header class="bp-head"><div><p class="eyebrow">Mood board <span class="sep"></span> Room ' + n + ' of ' + total + (st ? ' <span class="sep"></span> ' + st.name : '') + '</p><h2>' + U.esc(s.room.name || 'Untitled room') + '</h2>' +
-      '<p class="bp-meta">' + (sumTxt || 'No mood board items yet') + '</p></div></header>';
+      '<header class="bp-head"><div><p class="eyebrow">Moodboard <span class="sep"></span> Room ' + n + ' of ' + total + (st ? ' <span class="sep"></span> ' + st.name : '') + '</p><h2>' + U.esc(s.room.name || 'Untitled room') + '</h2>' +
+      '<p class="bp-meta">' + (sumTxt || 'No moodboard items yet') + '</p></div></header>';
     html += '<section class="mp-pal"><h3>Palette</h3><ul class="bp-pal mp-pal-row">' + cols.map(function (c) { return '<li><i style="background:' + c.c + '"></i><span>' + U.esc(c.n) + '</span><code>' + c.c + '</code></li>'; }).join('') + '</ul></section>';
     if (notes.length) html += '<section class="mp-notes"><h3>Design direction</h3>' + notes.map(function (m) { return '<div class="mp-note">' + (m.title ? '<strong>' + U.esc(m.title) + '</strong>' : '') + '<p>' + U.esc(m.text) + '</p></div>'; }).join('') + '</section>';
     if (visual.length) html += '<section class="mp-vis"><h3>Inspiration and materials</h3><div class="mp-grid">' + visual.map(function (m) {
@@ -126,7 +126,7 @@
       rooms.map(function (s, i) { var r = sums[i]; return '<tr><td>' + U.esc(s.room.name) + '<small>' + r.count + ' pieces</small></td><td class="num">' + U.money(r.furniture) + '</td><td class="num">' + U.money(r.finishes) + '</td><td class="num">' + U.money(r.extras + r.tax) + '</td><td class="num"><strong>' + U.money(r.total) + '</strong></td><td class="num">' + (r.target ? U.money(r.target) : '') + '</td></tr>'; }).join('') +
       '</tbody><tfoot><tr><td>All rooms</td><td class="num">' + U.money(sums.reduce(function (a, r) { return a + r.furniture; }, 0)) + '</td><td class="num">' + U.money(sums.reduce(function (a, r) { return a + r.finishes; }, 0)) + '</td><td class="num">' + U.money(sums.reduce(function (a, r) { return a + r.extras + r.tax; }, 0)) + '</td><td class="num"><strong>' + U.money(grand) + '</strong></td><td class="num">' + U.money(sums.reduce(function (a, r) { return a + r.target; }, 0)) + '</td></tr></tfoot></table>' +
       '<p class="cover-demo">Estimates use demo prices, the paint and flooring assumptions on each room\'s Budget tab, and each room\'s sales tax.</p></article>';
-    /* the active room's mood board is edited live on screen and prints from its static page */
+    /* the active room's moodboard is edited live on screen and prints from its static page */
     var moods = rooms.filter(function (s) { return (s.mood || []).length || s.id === store.state.id; });
     document.getElementById('bookCover').innerHTML = cover;
     host.innerHTML = moods.map(function (s) { return moodPage(s, rooms.indexOf(s) + 1, rooms.length).replace('class="book-page mood-page"', 'class="book-page mood-page' + (s.id === store.state.id ? ' is-live' : '') + '"'); }).join('') +

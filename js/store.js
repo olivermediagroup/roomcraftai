@@ -88,7 +88,7 @@
       setSaveState('Saved locally');
     } catch (err) {
       setSaveState('Storage full', 'warn');
-      U.toast('Browser storage is full. Remove a few large mood board images, or export your project file.', 'warn');
+      U.toast('Browser storage is full. Remove a few large moodboard images, or export your project file.', 'warn');
     }
   };
   var writeSoon = U.debounce(writeNow, 350);
@@ -208,7 +208,7 @@
   store.blank = function () {
     var d = defaults(), cur = store.state;
     d.ui.bannerDismissed = true;
-    d.mood = cur.mood; /* keep the mood board when clearing a layout */
+    d.mood = cur.mood; /* keep the moodboard when clearing a layout */
     d.room = Object.assign({}, cur.room); d.colors = Object.assign({}, cur.colors);
     ['grid', 'snap', 'labels', 'tool'].forEach(function (k) { d.ui[k] = cur.ui[k]; });
     store.replace(d, 'replace');

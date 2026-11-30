@@ -94,7 +94,7 @@
       if (act === 'del') {
         closeMenu();
         var nm = store.state.room.name || 'this room';
-        U.confirm('Delete ' + nm + '?', 'This removes the room, its furniture, wall pieces, mood board, and budget from your design book. Export a project file first if you might want it back.', 'Delete room').then(function (ok) {
+        U.confirm('Delete ' + nm + '?', 'This removes the room, its furniture, wall pieces, moodboard, and budget from your design book. Export a project file first if you might want it back.', 'Delete room').then(function (ok) {
           if (ok && store.deleteRoom(store.state.id)) U.toast(nm + ' deleted');
         });
       }

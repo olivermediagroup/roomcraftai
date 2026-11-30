@@ -74,7 +74,7 @@
     if (r.target && r.remaining < 0) out.push(['warn', 'You are ' + U.money(-r.remaining) + ' over your target. Try repricing big items in the Budget view.']);
     else if (r.target && s.items.length) out.push(['good', 'On budget with ' + U.money(r.remaining) + ' to spare.']);
 
-    if (!out.length) out.push(['good', 'Nicely balanced. Try a mood board to lock in materials.']);
+    if (!out.length) out.push(['good', 'Nicely balanced. Try a moodboard to lock in materials.']);
     return out.slice(0, 4);
   }
 

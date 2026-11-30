@@ -1,4 +1,4 @@
-/* RoomCraft AI: mood board (images, materials, colors, notes) */
+/* RoomCraft AI: moodboard (images, materials, colors, notes) */
 (function () {
   'use strict';
   var RC = (window.RC = window.RC || {});
@@ -11,7 +11,7 @@
   function add(card) {
     card.id = U.uid('m');
     upd(function (s) { s.mood.unshift(card); });
-    U.toast('Added to mood board');
+    U.toast('Added to moodboard');
   }
 
   function cardHtml(m, i) {
@@ -22,7 +22,7 @@
     var st = ' style="--i:' + Math.min(i, 14) + '"';
     if (m.kind === 'image' || m.kind === 'material') {
       return '<figure class="mcard mcard-' + m.kind + '" data-id="' + m.id + '"' + st + '>' + head +
-        '<div class="mimg"><img src="' + U.esc(A.resolveSrc(m.src)) + '" alt="' + U.esc(m.title || 'Mood board image') + '" loading="lazy" draggable="false"></div>' + cap + '</figure>';
+        '<div class="mimg"><img src="' + U.esc(A.resolveSrc(m.src)) + '" alt="' + U.esc(m.title || 'Moodboard image') + '" loading="lazy" draggable="false"></div>' + cap + '</figure>';
     }
     if (m.kind === 'color') {
       var light = U.luma(m.color) > 0.45;
@@ -288,7 +288,7 @@
     });
     function hasFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') > -1; }
 
-    /* Paste an image while on the mood board */
+    /* Paste an image while on the moodboard */
     document.addEventListener('paste', function (e) {
       if (!document.getElementById('app').matches('[data-view="book"]') || U.isTyping(e)) return;
       var files = Array.prototype.slice.call((e.clipboardData && e.clipboardData.files) || []);
