@@ -173,6 +173,14 @@
     ottoman: function (w, d, col) {
       return c(w / 2, d / 2, w / 2, sh(col, -0.05), sh(col, -0.3), 0.9) + c(w / 2, d / 2, w / 2 - 2.5, sh(col, 0.14), sh(col, -0.15), 0.4) + c(w / 2, d / 2, 1, sh(col, -0.25));
     },
+    /* generic outlines for imported pieces that match no drawn shape */
+    box: function (w, d, col) {
+      var k = Math.min(w, d), in1 = Math.max(1, k * 0.1);
+      return r(0, 0, w, d, Math.min(3, k * 0.12), sh(col, -0.04), sh(col, -0.32), 0.8) + r(in1, in1, w - in1 * 2, d - in1 * 2, Math.min(2, k * 0.08), sh(col, 0.1), sh(col, -0.15), 0.4);
+    },
+    roundbox: function (w, d, col) {
+      return e(w / 2, d / 2, w / 2 - 0.4, d / 2 - 0.4, sh(col, -0.04), sh(col, -0.32), 0.8) + e(w / 2, d / 2, w * 0.4, d * 0.4, sh(col, 0.1), sh(col, -0.15), 0.4);
+    },
     mirror: function (w, d, col) {
       return r(0, 0, w, d, 1, col, sh(col, -0.3), 0.8) + r(1.5, 0.6, w - 3, d - 1.2, 0.5, '#DDE3E4');
     },
@@ -212,6 +220,9 @@
       return out + c(w * 0.82, d * 0.14, 1, '#7CC48A') + c(w * 0.82, d * 0.39, 1, '#6F8FB8');
     },
     /* ---------- wall pieces: front elevation, local coords 0..w by 0..h ---------- */
+    panel: function (w, h, col) {
+      return r(0, 0, w, h, 0.8, col, sh(col, -0.35), 0.6) + r(Math.min(2, w * 0.08), Math.min(2, h * 0.08), w - Math.min(4, w * 0.16), h - Math.min(4, h * 0.16), 0.5, sh(col, 0.12));
+    },
     frame: function (w, h, col) {
       var m = Math.max(1.2, Math.min(w, h) * 0.08), mat = Math.max(1.5, Math.min(w, h) * 0.1), rnd = U.rng(Math.round(w * 31 + h));
       var hues = ['#C98E6B', '#8C9A84', '#D8C3A5', '#6F7C80', '#B9A58A'], a = hues[Math.floor(rnd() * hues.length)], b = hues[Math.floor(rnd() * hues.length)];
@@ -349,7 +360,100 @@
   function thumb(type, color, cls) {
     var def = byType[type]; if (!def) return '';
     var w = def.w, d = def.wall ? def.h : def.d, pad = Math.max(4, Math.max(w, d) * 0.06), top = def.art === 'shelf' ? 12 : 0;
+    var src = def.photo && RC.assets ? RC.assets.resolveSrc(def.photo) : '';
+    if (src) return '<svg class="' + (cls || 'thumb') + ' is-photo" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><image href="' + U.esc(src) + '" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid meet"/></svg>';
     return '<svg class="' + (cls || 'thumb') + '" viewBox="' + (-pad) + ' ' + (-pad - top) + ' ' + (w + pad * 2) + ' ' + (d + pad * 2 + top) + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + art(type, w, d, color) + '</svg>';
+  }
+
+  /* ---------- your catalogs: pieces are added to the same list the demo uses, with types starting cx_ ---------- */
+  var ART_H = { sofa: 32, sectional: 32, armchair: 31, diningchair: 32, barrelchair: 30, ottoman: 17, coffeetable: 16, diningtable: 30, sidetable: 22, desk: 30, bed: 46,
+    nightstand: 24, dresser: 34, bookshelf: 72, media: 24, floorlamp: 64, tablelamp: 24, rug: 0.5, roundrug: 0.5, plant: 60, succulent: 30, mirror: 66, recliner: 40,
+    speaker: 42, subwoofer: 16, avrack: 36, box: 30, roundbox: 30 };
+  var WALL_Y = { sconce: 66, shelf: 60, tv: 42, soundbar: 22, frame: 57, canvas: 57, roundmirror: 60, acoustic: 54, panel: 57 };
+  /* pick a drawn shape from the category and the name, so a 23 in swivel chair looks like a chair at 23 in */
+  function guessArt(cat, name) {
+    var t = (String(name || '') + ' ' + String(cat || '')).toLowerCase(), has = function (re) { return re.test(t); };
+    if (cat === 'Wall') {
+      if (has(/sconce|wall light|wall lamp/)) return 'sconce';
+      if (has(/mirror/)) return 'roundmirror';
+      if (has(/shelf|ledge/)) return 'shelf';
+      if (has(/\btv\b|television/)) return 'tv';
+      if (has(/canvas|painting/)) return 'canvas';
+      if (has(/print|frame|art|photo|poster/)) return 'frame';
+      return 'panel';
+    }
+    if (has(/sectional/)) return 'sectional';
+    if (has(/sofa|couch|loveseat|settee|daybed/)) return 'sofa';
+    if (has(/recliner/)) return 'recliner';
+    if (has(/swivel|barrel|tub chair/)) return 'barrelchair';
+    if (has(/ottoman|pouf|footstool/)) return 'ottoman';
+    if (has(/dining chair|side chair|bar stool|counter stool|stool|dining arm/)) return 'diningchair';
+    if (has(/armchair|lounge chair|accent chair|club chair|chair/)) return 'armchair';
+    if (has(/bench/)) return 'box';
+    if (has(/dining table|kitchen table/)) return 'diningtable';
+    if (has(/coffee table|cocktail table/)) return 'coffeetable';
+    if (has(/side table|end table|accent table|drink table|nightstand|bedside/)) return has(/nightstand|bedside/) ? 'nightstand' : 'sidetable';
+    if (has(/desk|writing table|console table/)) return 'desk';
+    if (has(/\bbed\b|bed frame|headboard/)) return 'bed';
+    if (has(/dresser|chest|sideboard|credenza|buffet|cabinet/)) return 'dresser';
+    if (has(/bookcase|bookshelf|etagere|shelving/)) return 'bookshelf';
+    if (has(/media|tv stand|tv console|entertainment/)) return 'media';
+    if (has(/floor lamp|arc lamp/)) return 'floorlamp';
+    if (has(/lamp|pendant|chandelier|light/)) return 'tablelamp';
+    if (has(/round rug|circle rug/)) return 'roundrug';
+    if (has(/rug|runner|carpet/)) return 'rug';
+    if (has(/plant|tree|fig|palm|planter/)) return 'plant';
+    if (has(/mirror/)) return 'mirror';
+    if (has(/round/)) return 'roundbox';
+    if (cat === 'Tables') return 'coffeetable';
+    if (cat === 'Seating') return 'armchair';
+    if (cat === 'Storage') return 'dresser';
+    if (cat === 'Lighting') return 'tablelamp';
+    if (cat === 'Rugs') return 'rug';
+    if (cat === 'Bedroom') return 'bed';
+    return 'box';
+  }
+  var CATS = ['Seating', 'Tables', 'Bedroom', 'Storage', 'Lighting', 'Rugs', 'Decor', 'Media', 'Wall'];
+  function guessCat(text) {
+    var t = String(text || '').toLowerCase();
+    for (var i = 0; i < CATS.length; i++) if (t === CATS[i].toLowerCase()) return CATS[i];
+    if (/\bwall\b|sconce|mirror|print|canvas|frame|shelf|\btv\b/.test(t) && !/floor mirror|wall unit/.test(t)) return 'Wall';
+    if (/sofa|couch|chair|stool|bench|ottoman|pouf|sectional|loveseat|seating|recliner|settee/.test(t)) return 'Seating';
+    if (/bed\b|beds|nightstand|bedroom|headboard/.test(t)) return 'Bedroom';
+    if (/table|desk/.test(t)) return 'Tables';
+    if (/dresser|chest|cabinet|sideboard|credenza|buffet|storage|bookcase|shelving|console/.test(t)) return 'Storage';
+    if (/lamp|light|lighting|pendant|chandelier/.test(t)) return 'Lighting';
+    if (/rug|runner|carpet/.test(t)) return 'Rugs';
+    if (/media|speaker|theater|audio/.test(t)) return 'Media';
+    return '';
+  }
+  /* catalogs: [{id, name, brand, on, markup, items:[{id, name, cat, w, d, h, cost, price, sku, url, photo, color, desc, art}]}] */
+  function retail(item, cat) {
+    if (item.price != null && item.price !== '' && !isNaN(item.price)) return Number(item.price);
+    var c = Number(item.cost) || 0, m = Number(cat && cat.markup) || 0;
+    return Math.round(c * (1 + m / 100) * 100) / 100;
+  }
+  function setCustom(catalogs) {
+    for (var i = ITEMS.length - 1; i >= 0; i--) if (ITEMS[i].custom) { delete byType[ITEMS[i].type]; ITEMS.splice(i, 1); }
+    (catalogs || []).forEach(function (cat) {
+      (cat.items || []).forEach(function (it) {
+        var wall = it.cat === 'Wall', a = it.art && ART[it.art] ? it.art : guessArt(it.cat, it.name);
+        var w = Number(it.w) || 24, d = Number(it.d) || 24, h = Number(it.h) || (wall ? 24 : ART_H[a] || 30);
+        var def = { type: 'cx_' + it.id, name: it.name || 'Untitled piece', cat: CATS.indexOf(it.cat) > -1 ? it.cat : 'Decor', art: a, w: w, d: wall ? Math.max(1, Math.min(d, 12)) : d, h: h,
+          price: retail(it, cat), cost: Number(it.cost) || 0, color: it.color && /^#[0-9a-f]{3,8}$/i.test(it.color) ? it.color : '#C9B79C', colorable: !it.photo,
+          brand: cat.brand || cat.name, sku: it.sku || '', url: it.url || '', photo: it.photo || '', desc: it.desc || '', custom: true, catalog: cat.id, on: cat.on !== false,
+          layer: a === 'rug' || a === 'roundrug' ? 0 : a === 'plant' || a === 'succulent' ? 2 : 1, demo: false, check: !!it.check };
+        if (wall) { def.wall = true; def.y = WALL_Y[a] || 57; }
+        ITEMS.push(def); byType[def.type] = def;
+      });
+    });
+  }
+  /* the small label on a furniture card: the brand, Mine, or Demo */
+  function badge(def, cls) {
+    if (!def) return '';
+    if (def.custom) return '<span class="pill pill-brand xs' + (cls ? ' ' + cls : '') + '">' + U.esc(def.brand || 'Mine') + '</span>';
+    if (def.brand) return '<span class="pill pill-brand xs' + (cls ? ' ' + cls : '') + '">' + U.esc(def.brand) + '</span>';
+    return '<span class="pill pill-demo xs' + (cls ? ' ' + cls : '') + '">Demo</span>';
   }
 
   /* ---------- Demo paint colors (not tied to any real paint brand) ---------- */
@@ -458,6 +562,7 @@
 
   RC.catalog = {
     items: ITEMS, byType: byType, art: art, thumb: thumb,
+    setCustom: setCustom, guessArt: guessArt, guessCat: guessCat, retail: retail, badge: badge, cats: CATS, artH: ART_H, artKinds: function () { return Object.keys(ART); },
     paints: PAINTS, floors: FLOORS, floorById: floorById, floorTones: FLOOR_TONES, combos: COMBOS,
     floorPattern: floorPattern, floorSwatchSvg: floorSwatchSvg,
     styles: STYLES, styleById: styleById, roomPresets: ROOM_PRESETS,

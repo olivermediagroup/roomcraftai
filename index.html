@@ -19,10 +19,10 @@
   <meta name="twitter:title" content="RoomCraft | Design Smarter. Live Better.">
   <meta name="twitter:description" content="Plan rooms to scale, furnish them, try finishes, collect inspiration, and track your budget.">
   <meta name="twitter:image" content="https://roomcraftai.1wp.site/assets/og-image.jpg">
-  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261130f">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261130f">
+  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261130g">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261130g">
   <style>.brand-logo{height:48px;width:auto;display:block}</style>
-  <link rel="stylesheet" href="css/styles.css?v=20261130f">
+  <link rel="stylesheet" href="css/styles.css?v=20261130g">
 </head>
 <body>
   <!-- Icon sprite -->
@@ -76,7 +76,7 @@
 
   <header class="topbar">
     <a class="brand" href="#" aria-label="RoomCraft Interior Design Studio home">
-      <img class="brand-logo" src="assets/logo.png?v=20261130f" width="542" height="168" alt="RoomCraft Interior Design Studio">
+      <img class="brand-logo" src="assets/logo.png?v=20261130g" width="542" height="168" alt="RoomCraft Interior Design Studio">
     </a>
 
     <nav class="mainnav" aria-label="Primary">
@@ -122,6 +122,7 @@
           <button role="menuitem" class="in-home" data-action="new-room"><svg class="ic"><use href="#i-reset"/></svg>Clear this room</button>
           <hr class="in-home">
           <p class="menu-label">All homes</p>
+          <button role="menuitem" data-action="catalogs"><svg class="ic"><use href="#i-book"/></svg>Furniture catalogs</button>
           <button role="menuitem" data-action="new-home"><svg class="ic"><use href="#i-plus"/></svg>New home</button>
           <button role="menuitem" data-action="import-json"><svg class="ic"><use href="#i-upload"/></svg>Import a home or backup</button>
           <button role="menuitem" data-action="backup"><svg class="ic"><use href="#i-archive"/></svg>Back up all homes</button>
@@ -215,8 +216,13 @@
         <!-- Furniture -->
         <div class="tool-pane" data-pane="furnish">
           <div class="pane-head">
-            <h2>Furniture <span class="pill pill-demo">Demo catalog</span></h2>
+            <h2>Furniture</h2>
             <p class="drag-hint">Drag pieces into the room, or tap to place.</p>
+          </div>
+          <div class="cat-bar">
+            <button class="btn btn-sm" id="btnCatalogs"><svg class="ic"><use href="#i-book"/></svg>Catalogs</button>
+            <button class="btn btn-sm" id="btnAddPiece"><svg class="ic"><use href="#i-plus"/></svg>Add a piece</button>
+            <button class="btn btn-sm" id="btnImportCatalog"><svg class="ic"><use href="#i-upload"/></svg>Import</button>
           </div>
           <label class="search">
             <svg class="ic"><use href="#i-search"/></svg>
@@ -627,10 +633,90 @@
         <label class="field span2"><span>Address</span><input type="text" id="homeAddress" maxlength="120" placeholder="Street, city"></label>
         <label class="field"><span>Contact</span><input type="text" id="homeContact" maxlength="80" placeholder="Phone or email"></label>
         <label class="field"><span>Status</span><select id="homeStatus"></select></label>
-        <label class="field"><span>Whole-home target ($)</span><input type="number" id="homeTarget" min="0" step="100" inputmode="numeric" placeholder="Optional"></label>
+        <label class="field"><span>Whole-home target ($)</span><input type="number" id="homeTarget" min="0" step="any" inputmode="numeric" placeholder="Optional"></label>
         <label class="field span2"><span>Notes</span><textarea id="homeNotes" rows="3" maxlength="1000" placeholder="Scope, timeline, decisions"></textarea></label>
       </div>
       <div class="modal-actions"><button class="btn" type="button" onclick="this.closest('dialog').close('cancel')">Cancel</button><button class="btn btn-primary" value="ok" id="homeSave">Create home</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal modal-wide cat-modal" id="dlgCatalogs">
+    <form method="dialog">
+      <h3>Furniture catalogs</h3>
+      <p class="muted">Your own pieces and brand catalogs, shared by every home. Turn a catalog off to hide it from the furniture panel; pieces already placed stay put.</p>
+      <div class="cat-layout">
+        <div class="cat-side">
+          <ul class="cat-list" id="catList"></ul>
+          <button class="btn btn-sm" type="button" id="catNew"><svg class="ic"><use href="#i-plus"/></svg>New brand catalog</button>
+        </div>
+        <div class="cat-main" id="catMain"></div>
+      </div>
+      <div class="modal-actions"><button class="btn btn-primary" value="close">Done</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal modal-wide" id="dlgPiece">
+    <form method="dialog">
+      <h3 id="pcTitle">Add a piece</h3>
+      <div class="pc-layout">
+        <div class="pc-form">
+          <label class="field span2"><span>Name</span><input type="text" id="pcName" maxlength="80" placeholder="Rune Swivel Dining Chair" required></label>
+          <label class="field"><span>Catalog</span><select id="pcCatalog"></select></label>
+          <label class="field"><span>Category</span><select id="pcCat"></select></label>
+          <div class="field span2"><span>Size</span>
+            <div class="pc-dims">
+              <label><input type="number" id="pcW" min="0.5" step="any" inputmode="decimal" placeholder="Width"><small>Width</small></label>
+              <label><input type="number" id="pcD" min="0.5" step="any" inputmode="decimal" placeholder="Depth"><small id="pcDLabel">Depth</small></label>
+              <label><input type="number" id="pcH" min="0.5" step="any" inputmode="decimal" placeholder="Height"><small>Height</small></label>
+              <div class="seg pc-unit" role="group" aria-label="Units"><button type="button" class="seg-btn" data-unit="in" aria-selected="true">in</button><button type="button" class="seg-btn" data-unit="cm" aria-selected="false">cm</button></div>
+            </div>
+          </div>
+          <label class="field"><span>Trade cost ($)</span><input type="number" id="pcCost" min="0" step="any" inputmode="decimal" placeholder="What you pay"></label>
+          <label class="field"><span>Client price ($)</span><input type="number" id="pcPrice" min="0" step="any" inputmode="decimal" placeholder="Cost plus markup"></label>
+          <label class="field"><span>SKU</span><input type="text" id="pcSku" maxlength="60"></label>
+          <label class="field"><span>Product link</span><input type="url" id="pcUrl" maxlength="400" placeholder="https://"></label>
+          <label class="field span2"><span>Details</span><input type="text" id="pcDesc" maxlength="140" placeholder="Finish, fabric, notes"></label>
+          <label class="field"><span>Outline color</span><input type="color" id="pcColor" value="#c9b79c"></label>
+          <p class="hint span2" id="pcPriceNote"></p>
+        </div>
+        <div class="pc-side">
+          <div class="pc-photo" id="pcPhoto"><span>No photo</span></div>
+          <div class="pc-photo-actions">
+            <label class="btn btn-sm"><svg class="ic"><use href="#i-upload"/></svg>Upload photo<input type="file" id="pcPhotoFile" accept="image/*" hidden></label>
+            <button type="button" class="btn btn-sm" id="pcPhotoClear">Remove</button>
+          </div>
+          <label class="field"><span>Or photo link</span><input type="url" id="pcPhotoUrl" maxlength="600" placeholder="https://"></label>
+          <label class="check"><input type="checkbox" id="pcBg" checked> <span>Remove white background</span></label>
+          <p class="pc-plan-label">Floor plan outline</p>
+          <div class="pc-plan" id="pcPlan"></div>
+        </div>
+      </div>
+      <div class="modal-actions"><button class="btn danger-text" type="button" id="pcDelete" hidden>Delete piece</button><span class="grow"></span><button class="btn" type="button" onclick="this.closest('dialog').close('cancel')">Cancel</button><button class="btn btn-primary" value="ok" id="pcSave">Add piece</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal modal-wide" id="dlgImport">
+    <form method="dialog">
+      <h3>Import a catalog</h3>
+      <p class="muted" id="imNote">Bring in a brand's product list or your own from a spreadsheet. CSV and Excel (.xlsx) files work. Each brand remembers how its columns line up, so the next price list imports in one step.</p>
+      <div class="im-step" id="imStep1">
+        <label class="drop-zone"><svg class="ic"><use href="#i-upload"/></svg><strong>Choose a spreadsheet</strong><small>CSV or Excel (.xlsx). Saved as .xls? Open it and save as .xlsx or CSV first.</small><input type="file" id="imFile" accept=".csv,.tsv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
+        <a class="hint im-sample" href="#" id="imSample">Download a sample sheet to see the columns</a>
+      </div>
+      <div class="im-step" id="imStep2" hidden>
+        <div class="im-top">
+          <label class="field"><span>Import into</span><select id="imTarget"></select></label>
+          <label class="field" id="imNewWrap"><span>Brand name</span><input type="text" id="imBrand" maxlength="60" placeholder="Modani"></label>
+          <label class="field"><span>Sizes are in</span><select id="imUnit"><option value="in">Inches</option><option value="cm">Centimeters</option></select></label>
+          <label class="field"><span>Markup on trade cost (%)</span><input type="number" id="imMarkup" min="0" step="any" placeholder="0"></label>
+        </div>
+        <h4 class="im-h">Match your columns <small id="imFileName"></small></h4>
+        <div class="im-map" id="imMap"></div>
+        <label class="check"><input type="checkbox" id="imPhotos" checked> <span>Save product photos from links and remove white backgrounds (where the brand's site allows it)</span></label>
+        <h4 class="im-h">Preview <small id="imSummary"></small></h4>
+        <div class="im-preview" id="imPreview"></div>
+      </div>
+      <div class="modal-actions"><button class="btn" type="button" onclick="this.closest('dialog').close('cancel')">Cancel</button><button class="btn btn-primary" value="ok" id="imGo" disabled>Import pieces</button></div>
     </form>
   </dialog>
 
@@ -645,20 +731,21 @@
   <input type="file" id="importFile" accept="application/json,.json" hidden>
   <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
-  <script src="js/util.js?v=20261130f"></script>
-  <script src="js/catalog.js?v=20261130f"></script>
-  <script src="js/assets.js?v=20261130f"></script>
-  <script src="js/db.js?v=20261130f"></script>
-  <script src="js/store.js?v=20261130f"></script>
-  <script src="js/planner.js?v=20261130f"></script>
-  <script src="js/walls.js?v=20261130f"></script>
-  <script src="js/rooms.js?v=20261130f"></script>
-  <script src="js/palettes.js?v=20261130f"></script>
-  <script src="js/book.js?v=20261130f"></script>
-  <script src="js/moodboard.js?v=20261130f"></script>
-  <script src="js/budget.js?v=20261130f"></script>
-  <script src="js/dashboard.js?v=20261130f"></script>
-  <script src="js/homes.js?v=20261130f"></script>
-  <script src="js/app.js?v=20261130f"></script>
+  <script src="js/util.js?v=20261130g"></script>
+  <script src="js/catalog.js?v=20261130g"></script>
+  <script src="js/assets.js?v=20261130g"></script>
+  <script src="js/db.js?v=20261130g"></script>
+  <script src="js/store.js?v=20261130g"></script>
+  <script src="js/planner.js?v=20261130g"></script>
+  <script src="js/walls.js?v=20261130g"></script>
+  <script src="js/rooms.js?v=20261130g"></script>
+  <script src="js/palettes.js?v=20261130g"></script>
+  <script src="js/book.js?v=20261130g"></script>
+  <script src="js/moodboard.js?v=20261130g"></script>
+  <script src="js/budget.js?v=20261130g"></script>
+  <script src="js/dashboard.js?v=20261130g"></script>
+  <script src="js/homes.js?v=20261130g"></script>
+  <script src="js/catalogs.js?v=20261130g"></script>
+  <script src="js/app.js?v=20261130g"></script>
 </body>
 </html>

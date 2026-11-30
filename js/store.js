@@ -51,7 +51,7 @@
   var undoStack = [], redoStack = [];
   /* store.state is the room being edited; store.project is the open home (its rooms, design book, and client details);
      store.library holds what every home shares, like your color palettes */
-  var store = { state: null, project: null, library: { palettes: [] }, firstRun: false };
+  var store = { state: null, project: null, library: { palettes: [], catalogs: [], demoOn: true }, firstRun: false };
   var STATUSES = ['Concept', 'In progress', 'Presented', 'Approved', 'Archived'];
   store.STATUSES = STATUSES;
 
@@ -145,6 +145,53 @@
   }
   store.mergePalettes = function (list) { var n = mergePalettes(list); if (n) saveLibrary(); return n; };
 
+  /* ---------- your furniture catalogs (shared by every home) ---------- */
+  function cleanCatalogs(list) {
+    var out = (Array.isArray(list) ? list : []).filter(function (c) { return c && c.id; }).map(function (c) {
+      return { id: String(c.id), name: String(c.name || 'Catalog').slice(0, 60), brand: String(c.brand || '').slice(0, 60), on: c.on !== false, markup: Math.max(0, Number(c.markup) || 0),
+        mapping: c.mapping && typeof c.mapping === 'object' ? c.mapping : null, items: (Array.isArray(c.items) ? c.items : []).filter(function (it) { return it && it.id; }) };
+    });
+    if (!out.some(function (c) { return c.id === 'cat_mine'; })) out.unshift({ id: 'cat_mine', name: 'My pieces', brand: '', on: true, markup: 0, mapping: null, items: [] });
+    return out;
+  }
+  function useLibrary(lib) {
+    lib = lib || {};
+    store.library = { palettes: RC.palettes ? RC.palettes.sanitize(lib.palettes) : (lib.palettes || []), catalogs: cleanCatalogs(lib.catalogs), demoOn: lib.demoOn !== false };
+    RC.catalog.setCustom(store.library.catalogs);
+  }
+  store.saveCatalogs = function () { RC.catalog.setCustom(store.library.catalogs); store.emit('catalog'); return saveLibrary(); };
+  store.catalogById = function (id) { return store.library.catalogs.filter(function (c) { return c.id === id; })[0] || null; };
+  /* add catalogs from a file; pieces you already have stay as they are */
+  function mergeCatalogs(list) {
+    var added = 0, jobs = [];
+    cleanCatalogs(list).forEach(function (inc) {
+      var mine = store.catalogById(inc.id);
+      if (!mine) { mine = Object.assign({}, inc, { items: [] }); store.library.catalogs.push(mine); }
+      inc.items.forEach(function (it) {
+        if (mine.items.some(function (x) { return x.id === it.id; })) return;
+        var copy = Object.assign({}, it); mine.items.push(copy); added++;
+        if (copy.photo && copy.photo.indexOf('data:') === 0) {
+          var blob = RC.db.dataUrlToBlob(copy.photo);
+          if (blob) jobs.push(RC.db.putMedia(blob).then(function (id) { copy.photo = 'idb:' + id; }).catch(function () {}));
+        }
+      });
+    });
+    return Promise.all(jobs).then(function () { if (added) RC.catalog.setCustom(store.library.catalogs); return added; });
+  }
+  function inlineCatalogs(cats) {
+    var copy = JSON.parse(JSON.stringify(cats)), jobs = [];
+    copy.forEach(function (c) { c.items.forEach(function (it) {
+      if (it.photo && it.photo.indexOf('idb:') === 0) jobs.push(RC.db.getMedia(it.photo.slice(4)).then(function (r) { return r && r.blob ? RC.db.blobToDataUrl(r.blob) : ''; }).then(function (u) { it.photo = u; }).catch(function () { it.photo = ''; }));
+    }); });
+    return Promise.all(jobs).then(function () { return copy; });
+  }
+  /* only the catalog pieces a home actually uses travel with it */
+  function catalogsFor(homes) {
+    var used = {};
+    homes.forEach(function (h) { h.rooms.forEach(function (r) { r.items.concat(r.walls || []).forEach(function (it) { if (/^cx_/.test(it.type)) used[it.type.slice(3)] = 1; }); }); });
+    return store.library.catalogs.map(function (c) { return Object.assign({}, c, { items: c.items.filter(function (it) { return used[it.id]; }) }); }).filter(function (c) { return c.items.length; });
+  }
+
   /* ---------- photos: data URLs become files in the browser database ---------- */
   function mediaIds(home) {
     var out = [];
@@ -180,6 +227,7 @@
     return Promise.all([RC.db.allHomes(), RC.db.allMediaIds()]).then(function (res) {
       var keep = {};
       res[0].concat(store.project ? [store.project] : []).forEach(function (h) { mediaIds(h).forEach(function (id) { keep[id] = 1; }); });
+      store.library.catalogs.forEach(function (c) { c.items.forEach(function (it) { if (it.photo && it.photo.indexOf('idb:') === 0) keep[it.photo.slice(4)] = 1; }); });
       var drop = res[1].filter(function (id) { return !keep[id]; });
       return RC.db.deleteMedia(drop).then(function () { return drop.length; });
     }).catch(function () { return 0; });
@@ -230,14 +278,14 @@
     }).then(function () {
       return Promise.all([RC.db.getMeta('library'), RC.db.getMeta('lastHome'), RC.db.allHomes()]);
     }).then(function (res) {
-      var lib = res[0] || {};
-      store.library = { palettes: RC.palettes ? RC.palettes.sanitize(lib.palettes) : (lib.palettes || []) };
+      useLibrary(res[0]);
       var homes = res[2], pick = null;
       [wantId, res[1]].some(function (id) { pick = id && homes.filter(function (h) { return h.id === id; })[0]; return !!pick; });
       if (!pick && homes.length) pick = homes.slice().sort(function (a, b) { return String(b.updated).localeCompare(String(a.updated)); })[0];
       store.firstRun = !homes.length;
-      var home = pick ? hydrateHome(pick) : sampleHome();
-      return RC.db.warm(mediaIds(home)).then(function () {
+      var home = pick ? hydrateHome(pick) : sampleHome(), catPhotos = [];
+      store.library.catalogs.forEach(function (c) { c.items.forEach(function (it) { if (it.photo && it.photo.indexOf('idb:') === 0) catPhotos.push(it.photo.slice(4)); }); });
+      return RC.db.warm(mediaIds(home).concat(catPhotos)).then(function () {
         use(home, false);
         if (!pick) return writeNow();
       });
@@ -307,15 +355,18 @@
   /* ---------- files: one home, or a backup of every home ---------- */
   store.exportHome = function (id) {
     var src = !id || (store.project && store.project.id === id) ? store.flush().then(function () { return store.project; }) : RC.db.getHome(id);
-    return src.then(function (h) { return inlineImages(hydrateHome(h)); }).then(function (h) {
-      return { name: h.info.name, text: JSON.stringify({ app: 'RoomCraft AI', kind: 'home', version: 3, exported: nowIso(), home: h, palettes: store.library.palettes }, null, 2) };
+    var home;
+    return src.then(function (h) { return inlineImages(hydrateHome(h)); }).then(function (h) { home = h; return inlineCatalogs(catalogsFor([h])); }).then(function (cats) {
+      return { name: home.info.name, text: JSON.stringify({ app: 'RoomCraft AI', kind: 'home', version: 3, exported: nowIso(), home: home, palettes: store.library.palettes, catalogs: cats }, null, 2) };
     });
   };
   store.exportAll = function () {
     return store.flush().then(function () { return RC.db.allHomes(); }).then(function (list) {
       return Promise.all(list.map(function (h) { return inlineImages(hydrateHome(h)); }));
     }).then(function (homes) {
-      return JSON.stringify({ app: 'RoomCraft AI', kind: 'backup', version: 3, exported: nowIso(), homes: homes, palettes: store.library.palettes }, null, 2);
+      return inlineCatalogs(store.library.catalogs).then(function (cats) {
+        return JSON.stringify({ app: 'RoomCraft AI', kind: 'backup', version: 3, exported: nowIso(), homes: homes, palettes: store.library.palettes, catalogs: cats, demoOn: store.library.demoOn }, null, 2);
+      });
     });
   };
   /* a home file (or an older project or single-room file) adds a new home; a backup adds every home you do not already have */
@@ -328,8 +379,9 @@
       if (!proj || !(proj.room || (Array.isArray(proj.rooms) && proj.rooms.length))) throw new Error('Not a RoomCraft file');
       list = [proj];
     }
-    var palAdded = mergePalettes(o.palettes || (o.project && o.project.palettes) || o.palettes);
-    return RC.db.allHomes().then(function (existing) {
+    var palAdded = mergePalettes(o.palettes || (o.project && o.project.palettes) || o.palettes), pieces = 0;
+    /* catalog pieces first, so placed pieces are recognized when the homes load */
+    return mergeCatalogs(o.catalogs).then(function (n) { pieces = n; return RC.db.allHomes(); }).then(function (existing) {
       var have = {}; existing.forEach(function (h) { have[h.id] = 1; });
       var added = [], skipped = 0;
       return list.reduce(function (p, raw) {
@@ -343,8 +395,9 @@
           return internImages(h).then(function () { return RC.db.putHome(h); }).then(function () { added.push(h); have[h.id] = 1; });
         });
       }, Promise.resolve()).then(function () {
-        if (palAdded) saveLibrary();
-        return { added: added, skipped: skipped, palettes: palAdded };
+        if (palAdded || pieces) saveLibrary();
+        if (pieces) store.emit('catalog');
+        return { added: added, skipped: skipped, palettes: palAdded, pieces: pieces };
       });
     });
   };

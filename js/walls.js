@@ -43,8 +43,13 @@
     return out.sort(function (a, b) { return b.dist - a.dist; });
   };
 
+  /* a product photo stands in for the drawn shape, sitting on the floor and scaled to the piece's real size */
+  function photoOf(d) { return d && d.photo ? RC.assets.resolveSrc(d.photo) : ''; }
+  W.photoOf = photoOf;
   function silhouette(p, H, col) {
     var w = p.u2 - p.u1, x = p.u1, h = p.h, y = H - h, k = p.d.art, op = (0.78 - Math.min(p.dist, NEAR) / NEAR * 0.35).toFixed(2);
+    var src = photoOf(p.d);
+    if (src) return '<g class="wv-sil wv-photo" opacity="' + Math.min(1, Number(op) + 0.2).toFixed(2) + '"><image href="' + U.esc(src) + '" x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '" width="' + w.toFixed(2) + '" height="' + h.toFixed(2) + '" preserveAspectRatio="xMidYMax meet"/></g>';
     var fill = U.mix(col, '#FFFFFF', 0.18), stroke = U.shade(col, -0.3), out = '<g class="wv-sil" opacity="' + op + '">';
     if (k === 'floorlamp') {
       out += '<line x1="' + (x + w / 2) + '" y1="' + (H - 1) + '" x2="' + (x + w / 2) + '" y2="' + (y + 10) + '" stroke="' + stroke + '" stroke-width="1.2"/>' +
@@ -102,7 +107,7 @@
       var d = def(it), z = size(it), x = it.x - z.w / 2, y = H - it.y - z.h / 2;
       return '<g class="wv-item' + (it.id === opt.selectedId ? ' is-selected' : '') + '" data-wid="' + it.id + '" transform="translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ')" tabindex="' + (opt.interactive ? 0 : -1) + '" role="button" aria-label="' + U.esc(label(it)) + '">' +
         '<rect class="hit" x="-1" y="-1" width="' + (z.w + 2) + '" height="' + (z.h + 2) + '" fill="transparent"/>' +
-        '<g filter="url(#wvDrop-' + K + ')">' + C.art(it.type, z.w, z.h, it.color || d.color) + '</g></g>';
+        (photoOf(d) ? '<image href="' + U.esc(photoOf(d)) + '" x="0" y="0" width="' + z.w + '" height="' + z.h + '" preserveAspectRatio="xMidYMid meet"/>' : '<g filter="url(#wvDrop-' + K + ')">' + C.art(it.type, z.w, z.h, it.color || d.color) + '</g>') + '</g>';
     }).join('') + '</g>';
     if (opt.labels || opt.book) {
       html += '<g class="wv-labels" pointer-events="none" font-size="' + (fs * 0.68).toFixed(2) + '">' + pieces.map(function (it) {

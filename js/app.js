@@ -124,13 +124,15 @@
   function renderCatalog() {
     var host = document.getElementById('catalog'), q = catQuery.toLowerCase();
     var list = C.items.filter(function (it) {
-      return (catFilter === 'All' || it.cat === catFilter) && (!q || (it.name + ' ' + it.cat + ' ' + it.type + ' ' + it.desc).toLowerCase().indexOf(q) > -1);
+      return RC.catalogs.visible(it) && (catFilter === 'All' || it.cat === catFilter) && (!q || (it.name + ' ' + it.cat + ' ' + it.type + ' ' + it.desc + ' ' + (it.brand || '') + ' ' + (it.sku || '')).toLowerCase().indexOf(q) > -1);
     });
-    if (!list.length) { host.innerHTML = '<p class="hint">No demo items match that search.</p>'; return; }
+    /* your own pieces first */
+    list.sort(function (a, b) { return (b.custom ? 1 : 0) - (a.custom ? 1 : 0); });
+    if (!list.length) { host.innerHTML = '<p class="hint">' + (q || catFilter !== 'All' ? 'No pieces match that search.' : 'No catalogs are turned on. Open Catalogs to turn one on, or add a piece.') + '</p>'; return; }
     host.innerHTML = list.map(function (it, i) {
       return '<button class="fcard" style="--i:' + i + '" data-type="' + it.type + '" aria-label="Add ' + U.esc(it.name) + ' to the room">' +
-        (it.brand ? '<span class="pill pill-brand xs fcard-badge">' + U.esc(it.brand) + '</span>' : '<span class="pill pill-demo xs fcard-badge">Demo</span>') +
-        '<span class="fcard-art">' + C.thumb(it.type) + '</span>' +
+        C.badge(it, 'fcard-badge') +
+        '<span class="fcard-art' + (it.photo ? ' has-photo' : '') + '">' + (it.photo ? '<img src="' + U.esc(RC.catalogs.photoSrc(it)) + '" alt="" loading="lazy">' : C.thumb(it.type)) + '</span>' +
         '<span class="fcard-body"><strong>' + U.esc(it.name) + '</strong><small>' + U.ftin(it.w) + ' x ' + U.ftin(it.d) + '</small><em>' + U.money(RC.budget.unitPrice(it.type)) + '</em></span>' +
         '<span class="fcard-add" aria-hidden="true"><svg class="ic"><use href="#i-plus"/></svg></span>' +
         '</button>';
@@ -184,7 +186,7 @@
   function renderAll(reason) {
     if (reason === 'mood') return;
     renderRoom(); renderFinish(); renderToggles(); renderBanner();
-    if (reason === 'budget' || reason === 'replace' || reason === 'history') renderCatalog();
+    if (reason === 'budget' || reason === 'replace' || reason === 'history' || reason === 'catalog') renderCatalog();
   }
 
   /* ---------- init ---------- */
@@ -208,6 +210,7 @@
     RC.mood.init();
     RC.dashboard.init();
     RC.homes.init();
+    RC.catalogs.init();
 
     renderCatalogFilters(); renderCatalog(); renderAll('init');
     store.subscribe(function (s, reason) { renderAll(reason); });
@@ -333,6 +336,7 @@
       if (a === 'export-home') RC.homes.exportHome(store.project.id);
       if (a === 'backup') RC.homes.backup();
       if (a === 'new-home') RC.homes.openNew();
+      if (a === 'catalogs') RC.catalogs.open();
       if (a === 'import-json') document.getElementById('importFile').click();
       if (a === 'add-room') RC.rooms.openAdd();
       if (a === 'import-palette') { app.setView('design'); RC.palettes.open(); }

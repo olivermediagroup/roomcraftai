@@ -78,7 +78,7 @@
       tb.innerHTML = r.lines.map(function (l) {
         var custom = b.prices[l.type] != null && b.prices[l.type] !== '';
         return '<tr data-type="' + l.type + '">' +
-          '<td><div class="line-item">' + C.thumb(l.type) + '<span><strong>' + U.esc(l.name) + '</strong><small>' + l.cat + ' <span class="pill pill-demo xs">Demo</span></small></span></div></td>' +
+          '<td><div class="line-item">' + C.thumb(l.type) + '<span><strong>' + U.esc(l.name) + '</strong><small>' + l.cat + ' ' + C.badge(C.byType[l.type]) + '</small></span></div></td>' +
           '<td class="num"><div class="qty"><button type="button" data-qty="-1" aria-label="Remove one"><svg class="ic"><use href="#i-minus"/></svg></button><span>' + l.qty + '</span><button type="button" data-qty="1" aria-label="Add one"><svg class="ic"><use href="#i-plus"/></svg></button></div></td>' +
           '<td class="num"><label class="price-in' + (custom ? ' is-custom' : '') + '"><span>$</span><input type="number" min="0" step="5" value="' + l.unit + '" data-price aria-label="Unit price for ' + U.esc(l.name) + '"></label></td>' +
           '<td class="num"><strong>' + U.money(l.total) + '</strong></td></tr>';
@@ -114,7 +114,7 @@
 
   B.csv = function () {
     var s = store.state, r = B.compute(s), rows = [['Item', 'Category', 'Qty', 'Unit price', 'Subtotal']];
-    r.lines.forEach(function (l) { rows.push([l.name + ' (demo)', l.cat, l.qty, l.unit.toFixed(2), l.total.toFixed(2)]); });
+    r.lines.forEach(function (l) { rows.push([l.name + (C.byType[l.type].demo ? ' (demo)' : C.byType[l.type].sku ? ' (' + C.byType[l.type].sku + ')' : ''), l.cat, l.qty, l.unit.toFixed(2), l.total.toFixed(2)]); });
     rows.push([]);
     rows.push(['Furniture and decor', '', '', '', r.furniture.toFixed(2)]);
     if (r.paint.on) rows.push(['Wall paint (' + r.paint.gallons + ' gal)', 'Finishes', r.paint.gallons, r.paint.price.toFixed(2), r.paint.cost.toFixed(2)]);

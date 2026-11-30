@@ -53,7 +53,12 @@
     var wallIds = RC.walls.list.map(function (w) { return w.id; }).filter(function (w) { return (s.walls || []).some(function (x) { return x.wall === w; }); });
     var note = (s.mood || []).filter(function (m) { return m.kind === 'note' && m.text; })[0];
     var rows = [];
-    s.items.concat(s.walls || []).forEach(function (it) { var d = C.byType[it.type]; if (!d.ref) rows.push({ name: label(it), sub: d.name !== label(it) ? d.name : d.cat, price: RC.budget.unitPrice(it.type, s), wall: !!d.wall }); });
+    s.items.concat(s.walls || []).forEach(function (it) {
+      var d = C.byType[it.type]; if (d.ref) return;
+      var sub = d.name !== label(it) ? d.name : d.cat;
+      if (d.custom || d.brand) sub = [d.brand, d.sku].filter(Boolean).join(', ') + (sub ? '  |  ' + sub : '');
+      rows.push({ name: label(it), sub: sub, price: RC.budget.unitPrice(it.type, s), wall: !!d.wall, photo: d.photo ? RC.assets.resolveSrc(d.photo) : '', demo: d.demo });
+    });
     rows.sort(function (a, b) { return b.price - a.price; });
     var html = '<article class="book-page room-page">' +
       '<header class="bp-head"><div><p class="eyebrow">Room ' + n + ' of ' + total + (st ? ' <span class="sep"></span> ' + st.name : '') + '</p><h2>' + U.esc(s.room.name || 'Untitled room') + '</h2>' +
@@ -70,8 +75,9 @@
       }).join('') + '</div></section>';
     }
     if (rows.length) {
-      html += '<section class="bp-items"><h3>Pieces <span class="pill pill-demo xs">Demo prices</span></h3><table><thead><tr><th>Piece</th><th>Type</th><th class="num">Price</th></tr></thead><tbody>' +
-        rows.map(function (x) { return '<tr><td>' + U.esc(x.name) + (x.wall ? ' <small>wall</small>' : '') + '</td><td>' + U.esc(x.sub) + '</td><td class="num">' + U.money(x.price) + '</td></tr>'; }).join('') +
+      var anyDemo = rows.some(function (x) { return x.demo; }), anyPhoto = rows.some(function (x) { return x.photo; });
+      html += '<section class="bp-items"><h3>Pieces' + (anyDemo ? ' <span class="pill pill-demo xs">Demo prices</span>' : '') + '</h3><table><thead><tr>' + (anyPhoto ? '<th class="bp-ph"></th>' : '') + '<th>Piece</th><th>Type</th><th class="num">Price</th></tr></thead><tbody>' +
+        rows.map(function (x) { return '<tr>' + (anyPhoto ? '<td class="bp-ph">' + (x.photo ? '<img src="' + U.esc(x.photo) + '" alt="">' : '') + '</td>' : '') + '<td>' + U.esc(x.name) + (x.wall ? ' <small>wall</small>' : '') + '</td><td>' + U.esc(x.sub) + '</td><td class="num">' + U.money(x.price) + '</td></tr>'; }).join('') +
         '</tbody></table></section>';
     }
     return html + '</article>';
@@ -113,6 +119,7 @@
       var el = document.getElementById(id), key = { bookTitle: 'title', bookClient: 'client', bookDesigner: 'designer' }[id];
       if (document.activeElement !== el) el.value = bk[key] || '';
     });
+    var anyDemo = rooms.some(function (s) { return s.items.concat(s.walls || []).some(function (it) { var d = C.byType[it.type]; return d && d.demo && !d.ref; }); });
     var date = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
     var cover = '<article class="book-page cover-page"><img class="cover-logo" src="assets/logo.png" alt="RoomCraft Interior Design Studio">' +
       '<p class="eyebrow">Design book</p><h1>' + U.esc(bk.title || 'Home Design Book') + '</h1>' +
@@ -121,12 +128,12 @@
       '<p class="cover-meta">' + U.esc(bk.designer || '') + (bk.designer ? '  |  ' : '') + date + '</p>' +
       '<ol class="cover-rooms">' + rooms.map(function (s, i) { return '<li><span>' + U.esc(s.room.name || 'Untitled room') + '</span><em>' + U.money(sums[i].total) + '</em></li>'; }).join('') + '</ol>' +
       '<div class="cover-total"><span>Whole-home estimate</span><strong>' + U.money(grand) + '</strong><small>' + rooms.length + (rooms.length === 1 ? ' room' : ' rooms') + '</small></div>' +
-      '<p class="cover-demo">All furniture, prices, paint colors, and materials are demo assets for illustration only.</p></article>';
+      (anyDemo ? '<p class="cover-demo">Pieces marked as demo, their prices, and the demo paint colors and materials are for illustration only.</p>' : '') + '</article>';
     var summary = '<article class="book-page summary-page"><header class="bp-head"><div><p class="eyebrow">Summary</p><h2>Whole-home budget</h2></div><div class="bp-total"><span>Total</span><strong>' + U.money(grand) + '</strong></div></header>' +
       '<table class="bp-sum"><thead><tr><th>Room</th><th class="num">Furniture and decor</th><th class="num">Finishes</th><th class="num">Other and tax</th><th class="num">Total</th><th class="num">Target</th></tr></thead><tbody>' +
       rooms.map(function (s, i) { var r = sums[i]; return '<tr><td>' + U.esc(s.room.name) + '<small>' + r.count + ' pieces</small></td><td class="num">' + U.money(r.furniture) + '</td><td class="num">' + U.money(r.finishes) + '</td><td class="num">' + U.money(r.extras + r.tax) + '</td><td class="num"><strong>' + U.money(r.total) + '</strong></td><td class="num">' + (r.target ? U.money(r.target) : '') + '</td></tr>'; }).join('') +
       '</tbody><tfoot><tr><td>All rooms</td><td class="num">' + U.money(sums.reduce(function (a, r) { return a + r.furniture; }, 0)) + '</td><td class="num">' + U.money(sums.reduce(function (a, r) { return a + r.finishes; }, 0)) + '</td><td class="num">' + U.money(sums.reduce(function (a, r) { return a + r.extras + r.tax; }, 0)) + '</td><td class="num"><strong>' + U.money(grand) + '</strong></td><td class="num">' + U.money(sums.reduce(function (a, r) { return a + r.target; }, 0)) + '</td></tr></tfoot></table>' +
-      '<p class="cover-demo">Estimates use demo prices, the paint and flooring assumptions on each room\'s Budget tab, and each room\'s sales tax.</p></article>';
+      '<p class="cover-demo">Estimates use ' + (anyDemo ? 'catalog and demo prices' : 'your catalog prices') + ', the paint and flooring assumptions on each room\'s Budget tab, and each room\'s sales tax.</p></article>';
     /* the active room's moodboard is edited live on screen and prints from its static page */
     var moods = rooms.filter(function (s) { return (s.mood || []).length || s.id === store.state.id; });
     document.getElementById('bookCover').innerHTML = cover;

@@ -43,6 +43,15 @@ To test on a phone, run the server, connect the phone to the same Wi-Fi, and ope
 - To wipe everything, delete the `roomcraft` database in the browser's developer tools (Application > IndexedDB), then reload.
 - In a private window that blocks storage, the app still works but shows Not saved. Export before closing.
 
+## Furniture catalogs
+
+- **Catalogs** (Furnish panel or Project menu): "My pieces" plus one catalog per brand, shared by every home. Each catalog, and the demo set, can be switched on or off for the furniture panel. Placed pieces stay put.
+- **Import** a brand's product list from CSV or Excel (.xlsx). Columns are matched automatically (name, SKU, category, width, depth, height or a single dimensions column, trade cost, client price, links, photo link, finish) and the match is saved per brand, so the next price list imports in one step. Sizes in inches or cm; fractions like 23 5/8 work. Rows missing a size are imported with a typical size and flagged "Check size". Re-importing updates pieces by SKU or name instead of duplicating them.
+- **Add a piece** by hand with a product photo. White studio backgrounds are removed in the browser.
+- Each piece is drawn on the plan from its category at its real size. Its photo shows on furniture cards, in the wall elevations, and in the design book.
+- **Pricing**: trade cost plus a markup per catalog, or a fixed client price. Rooms, budgets, and the design book show the client price; trade cost stays in the catalog window.
+- Exported homes carry the catalog pieces they use (with photos); a backup carries every catalog.
+
 ## Features
 
 | Area | What it does |
@@ -164,6 +173,7 @@ js/assets.js        Demo material swatches, inspiration illustrations, sample pr
 js/db.js            Storage adapter (IndexedDB, with an in-memory fallback). A server backend only has to replace this file
 js/store.js         Homes and rooms, saving, migration, undo and redo, home files and backups
 js/homes.js         Homes screen, new home and home details dialog, two-tab notice
+js/catalogs.js      Your catalogs: spreadsheet import (CSV, Excel), add a piece, photos, markup
 js/planner.js       SVG planner: rendering, drag and drop, rotate, guides, PNG export
 js/walls.js         Wall elevations: drawing, wall pieces, height and gap guides
 js/rooms.js         Room switcher and the add room dialog

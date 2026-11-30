@@ -167,7 +167,7 @@
     else list.innerHTML = s.items.slice().sort(function (a, b) { return RC.budget.unitPrice(b.type) - RC.budget.unitPrice(a.type); }).map(function (it) {
       var d = C.byType[it.type];
       return '<li data-id="' + it.id + '"' + (it.id === sel ? ' class="is-active"' : '') + '><button class="di-main" data-pick>' + C.thumb(it.type, colorOf(it)) +
-        '<span><strong>' + U.esc(RC.planner.label(it)) + '</strong><small>' + (it.label ? U.esc(d.name) + ' | ' : '') + d.cat + ' <span class="pill pill-demo xs">Demo</span></small></span></button>' +
+        '<span><strong>' + U.esc(RC.planner.label(it)) + '</strong><small>' + (it.label ? U.esc(d.name) + ' | ' : '') + d.cat + ' ' + C.badge(d) + '</small></span></button>' +
         '<span class="di-price">' + U.money(RC.budget.unitPrice(it.type)) + '</span>' +
         '<button class="iconbtn sm" data-del aria-label="Remove ' + U.esc(RC.planner.label(it)) + '"><svg class="ic"><use href="#i-x"/></svg></button></li>';
     }).join('');
