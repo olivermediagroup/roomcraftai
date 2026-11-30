@@ -107,7 +107,7 @@
     if (!list.length) { host.innerHTML = '<p class="hint">No demo items match that search.</p>'; return; }
     host.innerHTML = list.map(function (it, i) {
       return '<button class="fcard" style="--i:' + i + '" data-type="' + it.type + '" aria-label="Add ' + U.esc(it.name) + ' to the room">' +
-        '<span class="pill pill-demo xs fcard-badge">Demo</span>' +
+        (it.brand ? '<span class="pill pill-brand xs fcard-badge">' + U.esc(it.brand) + '</span>' : '<span class="pill pill-demo xs fcard-badge">Demo</span>') +
         '<span class="fcard-art">' + C.thumb(it.type) + '</span>' +
         '<span class="fcard-body"><strong>' + U.esc(it.name) + '</strong><small>' + U.ftin(it.w) + ' x ' + U.ftin(it.d) + '</small><em>' + U.money(RC.budget.unitPrice(it.type)) + '</em></span>' +
         '<span class="fcard-add" aria-hidden="true"><svg class="ic"><use href="#i-plus"/></svg></span>' +

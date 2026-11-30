@@ -230,7 +230,7 @@
     nm.placeholder = d.name;
     if (document.activeElement !== nm || nm.getAttribute('data-for') !== it.id) { nm.value = label(it); nm.setAttribute('data-for', it.id); }
     var resized = !!(it.w || it.d);
-    document.getElementById('selMeta').textContent = U.ftin(z.w) + ' x ' + U.ftin(z.d) + (resized ? ' (resized)' : '') + '  |  ' + U.money(price) + '  |  Demo item';
+    document.getElementById('selMeta').textContent = U.ftin(z.w) + ' x ' + U.ftin(z.d) + (resized ? ' (resized)' : '') + '  |  ' + U.money(price) + '  |  ' + (d.brand ? d.brand + (d.sku ? ' ' + d.sku : '') : 'Demo item');
     document.getElementById('selReset').hidden = !resized;
     var ci = document.getElementById('selColor');
     ci.value = U.normHex(col).toLowerCase();

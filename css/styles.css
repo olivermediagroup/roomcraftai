@@ -1340,3 +1340,4 @@ h1 em, h2 em { font-style: normal; font-weight: 700; background: var(--grad); -w
   .mp-colgrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .mp-vis, .mp-cols, .mp-notes, .mp-pal { break-inside: auto; }
 }
+.pill-brand { background: var(--brand); color: #FFFFFF; text-transform: uppercase; letter-spacing: .1em; }

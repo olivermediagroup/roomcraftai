@@ -60,6 +60,18 @@
       return r(0, d * 0.18, w, d * 0.82, 3, sh(col, 0.1), s, 0.8) + r(0.5, 0, w - 1, d * 0.2, 2, sh(col, -0.15), s, 0.7) +
         r(2.5, d * 0.32, w - 5, d * 0.56, 3, sh(col, 0.22), null);
     },
+    /* barrel back swivel dining chair (Modani Rune): curved shell with arms wrapping a round seat */
+    barrelchair: function (w, d, col) {
+      var s = sh(col, -0.32), shell = sh(col, -0.1), seat = sh(col, 0.12), t = Math.min(w, d) * 0.16, cx = w / 2;
+      var outer = 'M0.4 ' + (d * 0.43) + 'C0.4 ' + (d * 0.17) + ' ' + (w * 0.21) + ' 0.4 ' + cx + ' 0.4C' + (w * 0.79) + ' 0.4 ' + (w - 0.4) + ' ' + (d * 0.17) + ' ' + (w - 0.4) + ' ' + (d * 0.43) +
+        'V' + (d - 2.5) + 'Q' + (w - 0.4) + ' ' + (d - 0.4) + ' ' + (w - 2.5) + ' ' + (d - 0.4) + 'H2.5Q0.4 ' + (d - 0.4) + ' 0.4 ' + (d - 2.5) + 'Z';
+      var inner = 'M' + t + ' ' + (d * 0.47) + 'C' + t + ' ' + (d * 0.3) + ' ' + (w * 0.3) + ' ' + (d * 0.24) + ' ' + cx + ' ' + (d * 0.24) + 'C' + (w * 0.7) + ' ' + (d * 0.24) + ' ' + (w - t) + ' ' + (d * 0.3) + ' ' + (w - t) + ' ' + (d * 0.47) +
+        'V' + (d - 2.2) + 'Q' + (w - t) + ' ' + (d - 1.2) + ' ' + (w - t - 1) + ' ' + (d - 1.2) + 'H' + (t + 1) + 'Q' + t + ' ' + (d - 1.2) + ' ' + t + ' ' + (d - 2.2) + 'Z';
+      return '<path d="' + outer + '" fill="' + shell + '" stroke="' + s + '" stroke-width="0.7"/>' +
+        '<path d="' + inner + '" fill="' + seat + '" stroke="' + sh(col, -0.2) + '" stroke-width="0.4"/>' +
+        '<path d="M' + (w * 0.2) + ' ' + (d * 0.12) + 'Q' + cx + ' ' + (d * 0.04) + ' ' + (w * 0.8) + ' ' + (d * 0.12) + '" stroke="' + sh(col, 0.3) + '" stroke-width="0.6" fill="none" opacity="0.7"/>' +
+        c(cx, d * 0.62, 1.3, 'none', sh(col, -0.25), 0.35, ' stroke-dasharray="0.9 0.7"');
+    },
     coffeetable: function (w, d, col) {
       var s = sh(col, -0.32);
       return e(w / 2, d / 2, w / 2, d / 2, col, s, 0.9) + e(w / 2, d / 2, w / 2 - 3, d / 2 - 3, sh(col, 0.08), sh(col, -0.1), 0.4) +
@@ -270,6 +282,7 @@
     { type: 'sectional', name: 'Modular Sectional', cat: 'Seating', art: 'sectional', w: 112, d: 80, price: 2650, color: '#BFAE96', colorable: true, desc: 'L-shape with chaise' },
     { type: 'armchair', name: 'Lounge Chair', cat: 'Seating', art: 'armchair', w: 32, d: 33, price: 620, color: '#A8643E', colorable: true, desc: 'Leather look, low back' },
     { type: 'diningchair', name: 'Dining Chair', cat: 'Seating', art: 'diningchair', w: 19, d: 21, price: 185, color: OAK, colorable: true, desc: 'Solid oak frame' },
+    { type: 'modani-rune', name: 'Rune Swivel Dining Chair', cat: 'Seating', art: 'barrelchair', w: 23.625, d: 22.0625, h: 30, price: 299, color: '#E3D7C4', colorable: false, brand: 'Modani', sku: 'DIC-DUNE-BE', url: 'https://modani.com/products/rune-swivel-dining-chair-beige', desc: 'Modani | Beige velvet, metal swivel base' },
     { type: 'ottoman', name: 'Pouf Ottoman', cat: 'Seating', art: 'ottoman', w: 22, d: 22, price: 160, color: '#C9B79C', colorable: true, desc: 'Woven jute' },
 
     { type: 'coffeetable', name: 'Oval Coffee Table', cat: 'Tables', art: 'coffeetable', w: 48, d: 26, price: 480, color: OAK, colorable: true, desc: 'Oak veneer top' },
@@ -327,7 +340,7 @@
     bed: 44, kingbed: 50, nightstand: 24, dresser: 34, bookshelf: 72, media: 24, floorlamp: 64, tablelamp: 24, rug: 0.5, runner: 0.5, roundrug: 0.5,
     plant: 64, snakeplant: 30, olive: 72, mirror: 66 };
   var byType = {};
-  ITEMS.forEach(function (it) { if (it.layer == null) it.layer = 1; if (it.h == null) it.h = HEIGHTS[it.type] || 30; it.demo = true; byType[it.type] = it; });
+  ITEMS.forEach(function (it) { if (it.layer == null) it.layer = 1; if (it.h == null) it.h = HEIGHTS[it.type] || 30; it.demo = !it.brand; byType[it.type] = it; });
 
   function art(type, w, d, color) {
     var def = byType[type]; if (!def) return '';
