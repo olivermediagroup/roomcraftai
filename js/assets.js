@@ -180,6 +180,32 @@
       return { id: U.uid('it'), type: l[0], x: l[1], y: l[2], rot: l[3], color: null };
     });
   }
+  function sampleWalls() {
+    return [['tv65', 'N', 96, 50], ['canvas', 'S', 96, 56], ['window', 'E', 84, 54], ['print-lg', 'W', 60, 57], ['print-lg', 'W', 108, 57]].map(function (l) {
+      return { id: U.uid('wl'), type: l[0], wall: l[1], x: l[2], y: l[3], color: null };
+    });
+  }
+  /* suggested starting layouts for new rooms, positions in inches from the top left corner */
+  var STARTERS = {
+    media: {
+      note: 'Screen on the north wall, theater row and two recliners facing it, projector between the rows.',
+      colors: { wall: '#34303A', floor: 'carpet', floorTone: '#5A5260' },
+      target: 18000,
+      items: [['theaterrow', 108, 100, 180], ['recliner', 86, 154, 180], ['recliner', 130, 154, 180], ['projector', 108, 128, 0],
+        ['speaker', 34, 12, 0], ['speaker', 182, 12, 0], ['subwoofer', 200, 14, 0], ['avrack', 16, 168, 0], ['sidetable', 160, 154, 0]],
+      walls: [['screen', 'N', 108, 56], ['acoustic', 'E', 54, 54], ['acoustic', 'E', 126, 54], ['acoustic', 'W', 54, 54], ['acoustic', 'W', 126, 54],
+        ['sconce', 'S', 92, 66], ['sconce', 'S', 152, 66], ['doorway', 'S', 34, 40]]
+    }
+  };
+  function starter(preset) {
+    var st = STARTERS[preset]; if (!st) return null;
+    return {
+      note: st.note, colors: Object.assign({}, st.colors), target: st.target,
+      items: st.items.map(function (l) { return { id: U.uid('it'), type: l[0], x: l[1], y: l[2], rot: l[3], color: null }; }),
+      walls: st.walls.map(function (l) { return { id: U.uid('wl'), type: l[0], wall: l[1], x: l[2], y: l[3], color: null }; })
+    };
+  }
+
   function sampleMood() {
     return [
       { id: U.uid('m'), kind: 'image', src: 'demo:insp:nook', title: 'Sunlit reading nook', tag: 'Inspiration', demo: true },
@@ -208,6 +234,6 @@
   RC.assets = {
     materials: MATERIALS, materialUri: materialUri,
     inspiration: INSPIRATION, inspirationUri: inspirationUri,
-    sampleItems: sampleItems, sampleMood: sampleMood, resolveSrc: resolveSrc
+    sampleItems: sampleItems, sampleWalls: sampleWalls, starter: starter, hasStarter: function (p) { return !!STARTERS[p]; }, sampleMood: sampleMood, resolveSrc: resolveSrc
   };
 })();

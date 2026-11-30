@@ -7,20 +7,20 @@
 
   var COVERAGE = 350, COATS = 2, OPENINGS = 0.15;
 
-  B.unitPrice = function (type) {
-    var p = store.state.budget.prices[type];
+  B.unitPrice = function (type, st) {
+    var p = (st || store.state).budget.prices[type];
     return p != null && p !== '' && !isNaN(p) ? Number(p) : C.byType[type].price;
   };
 
   B.compute = function (s) {
     s = s || store.state;
     var b = s.budget, groups = {}, order = [];
-    s.items.forEach(function (it) {
+    s.items.concat((s.walls || []).filter(function (w) { return !C.byType[w.type].ref; })).forEach(function (it) {
       if (!groups[it.type]) { groups[it.type] = { type: it.type, name: C.byType[it.type].name, cat: C.byType[it.type].cat, qty: 0 }; order.push(it.type); }
       groups[it.type].qty++;
     });
     var lines = order.map(function (t) {
-      var g = groups[t]; g.unit = B.unitPrice(t); g.total = g.unit * g.qty; return g;
+      var g = groups[t]; g.unit = B.unitPrice(t, s); g.total = g.unit * g.qty; return g;
     }).sort(function (a, b2) {
       /* stable catalog order so rows never jump while a price or quantity is being edited */
       return C.items.indexOf(C.byType[a.type]) - C.items.indexOf(C.byType[b2.type]);
@@ -41,7 +41,7 @@
     var total = furniture + finishes + extras + tax;
     var target = Number(b.target) || 0;
     return {
-      lines: lines, count: s.items.length, furniture: furniture, paint: paint, floor: floor, finishes: finishes,
+      lines: lines, count: s.items.length + (s.walls || []).filter(function (w) { return !C.byType[w.type].ref; }).length, furniture: furniture, paint: paint, floor: floor, finishes: finishes,
       extras: extras, tax: tax, total: total, target: target, remaining: target - total,
       pct: target ? total / target : 0
     };

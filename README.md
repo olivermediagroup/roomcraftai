@@ -47,12 +47,17 @@ To test on a phone, run the server, connect the phone to the same Wi-Fi, and ope
 | Room setup | Name, width, length, ceiling height, room type presets, and six design styles that can apply a wall and floor palette |
 | 2D planner | To-scale SVG floor plan with dimension rulers, grid, snap (3 inch grid, 15 degree angles), live wall clearance guides while dragging, a rotate handle, and item labels |
 | Drag and drop | Drag from the furniture panel into the room, then move, rotate, and resize pieces. Drag any corner of a selected piece to resize it (the opposite corner stays put, Shift keeps proportions, and Snap rounds to 3 inches). Reset size returns it to the catalog size. Rename any piece by clicking its name in the selection bar or double-clicking it on the plan; custom names always show on the plan and in the summary, and clearing the field restores the catalog name. Each placed piece adds its demo price to the budget right away. Pointer Events power one code path for mouse, pen, and touch. Tap a card to place it in the center |
-| Furniture panel | 25 demo pieces across seating, tables, bedroom, storage, lighting, rugs, and decor, with search and category filters. Every piece can be recolored |
+| Furniture panel | 47 demo pieces across seating, tables, bedroom, storage, lighting, rugs, decor, media, and wall categories, with search and category filters. Most pieces can be recolored |
+| Media room | A Media room type (18 x 15 ft) with theater seating, media recliners, a ceiling projector, tower speakers, a subwoofer, an AV rack, 55 to 85 in TVs, a 120 in projection screen, a soundbar, and acoustic panels. A new Media room can start from a suggested layout with dark walls and carpet |
+| Wall view | Switch the planner between Floor plan and Walls, then pick the North, East, South, or West wall. Each wall is drawn head-on to scale with the room's paint color, and the furniture against it shows as silhouettes. Drag art, TVs, mirrors, shelves, sconces, and panels onto the wall, move them, or resize from a corner. A dashed line marks 57 in (standard art center), the bar shows the center height and the gap above the furniture below, and snap lines up centers. Wall pieces show as bars on the floor plan; click one to jump to that wall. Window and doorway markers are free reference pieces |
+| Rooms | A project holds any number of rooms. The room switcher in the header lists every room with its total and a whole-home estimate, and adds, duplicates, reorders, or deletes rooms. Each room keeps its own plan, walls, colors, mood board, and budget |
+| Design book | A printable set of pages: a cover with the book title, client, and whole-home estimate, one page per room with the floor plan, wall elevations, palette, design direction, budget, and piece list, then a whole-home budget table. Print it, or choose Save as PDF in the print dialog |
 | Colors | Six one-tap modern wall and floor pairings, 12 demo paint colors plus a custom picker for walls, and six floor finishes (oak, parquet, stone tile, terrazzo, concrete, carpet) with tone swatches |
 | Mood board | Upload images (or drop or paste them), add image links, demo inspiration cards, demo material swatches, colors, and style notes that start from the room's design style. Drag the grip to reorder. Filter by type. Apply a color card to the walls in one tap |
 | Budget | Groups placed items with quantity controls and editable unit prices, optional paint and flooring estimates from the room size, other costs, sales tax, a target with remaining balance, CSV download, and print |
 | Dashboard | Room summary, a perspective color preview, area and floor coverage, live total with a target meter, an editable target, a change indicator each time the total moves, a running budget by category, palette, item list, and a rule-based design assistant (offline) |
-| Project | Undo and redo, export the floor plan as PNG, export and import the full project as JSON, load the sample, or start a blank room |
+| Project | Undo and redo, export the floor plan as PNG, export and import the whole design book as JSON (older single-room files still import), load the sample into the current room, or clear the current room |
+| Sharing | Open Graph and Twitter card tags with a 1200 x 675 social thumbnail (`assets/og-image.jpg`). The tags use the live demo URL; change `og:url` and the image URLs in `index.html` if you host it elsewhere |
 
 ### Keyboard shortcuts (Design view)
 
@@ -92,6 +97,9 @@ Each catalog entry in `ITEMS` looks like this:
 | `price` | Default demo price in dollars. Users can override it in the Budget view |
 | `color` | Default fill color |
 | `layer` | Optional. `0` draws under other pieces (rugs), `2` draws on top (plants). Default is `1` |
+| `h` | Optional height in inches, used to draw the piece as a silhouette in wall view |
+| `wall` | `true` for wall pieces. For these, `w` and `h` are the front width and height, `y` is the default center height off the floor, and `art` is a front-view drawing |
+| `ref` | Optional. `true` marks a free reference piece (window, doorway) that is left out of the budget |
 
 To add a piece, copy an entry, give it a new `type`, and adjust the rest. It appears in the panel, the planner, and the budget automatically.
 
@@ -110,7 +118,7 @@ To add a piece, copy an entry, give it a new `type`, and adjust the rest. It app
 
 ### Sample design and mood board (`js/assets.js`)
 
-`sampleItems()` places the sample furniture (positions in inches from the top left corner of the room). `sampleMood()` builds the sample mood board. `materials` and `inspiration` hold the demo swatches and illustrations offered in the mood board library.
+`STARTERS` holds suggested layouts for new rooms by room type (currently `media`): colors, budget target, floor pieces, and wall pieces. Add an entry keyed by a `ROOM_PRESETS` id to offer a starter for that type. `sampleWalls()` places the sample wall pieces. `sampleItems()` places the sample furniture (positions in inches from the top left corner of the room). `sampleMood()` builds the sample mood board. `materials` and `inspiration` hold the demo swatches and illustrations offered in the mood board library.
 
 ### Budget assumptions (`js/budget.js`)
 
@@ -149,8 +157,11 @@ css/styles.css      Design system, layout, responsive rules, print styles
 js/util.js          Helpers: DOM, money, color math, toasts, confirm dialog
 js/catalog.js       Demo furniture catalog and top-down vector art, paints, floors, styles
 js/assets.js        Demo material swatches, inspiration illustrations, sample project
-js/store.js         State, localStorage persistence, undo and redo, import and export
+js/store.js         Project with rooms, localStorage persistence, undo and redo, import and export
 js/planner.js       SVG planner: rendering, drag and drop, rotate, guides, PNG export
+js/walls.js         Wall elevations: drawing, wall pieces, height and gap guides
+js/rooms.js         Room switcher and the add room dialog
+js/book.js          Design book pages and printing
 js/moodboard.js     Mood board: uploads, links, materials, colors, notes, reorder
 js/budget.js        Budget math and the budget view
 js/dashboard.js     Summary panel, color preview, design assistant tips

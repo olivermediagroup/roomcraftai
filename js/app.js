@@ -22,7 +22,8 @@
     if (target) { void target.offsetWidth; target.classList.add('is-entering'); }
     clearTimeout(app._enterT);
     app._enterT = setTimeout(function () { if (target) target.classList.toggle('is-entering', false); }, 1400);
-    if (v === 'design') requestAnimationFrame(RC.planner.render);
+    if (v === 'design') requestAnimationFrame(function () { RC.planner.render(); RC.walls.render(); });
+    if (v === 'book') RC.book.render();
     requestAnimationFrame(app.moveNavIndicator);
     window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
   };
@@ -169,6 +170,9 @@
     store.updateHistoryButtons();
 
     RC.planner.init();
+    RC.walls.init();
+    RC.rooms.init();
+    RC.book.init();
     RC.budget.init();
     RC.mood.init();
     RC.dashboard.init();
@@ -292,10 +296,12 @@
       closeMenu();
       var a = b.getAttribute('data-action');
       if (a === 'export-png') { app.setView('design'); setTimeout(RC.planner.exportPng, 60); }
-      if (a === 'export-json') { U.download(U.slug(store.state.room.name) + '.roomcraft.json', store.exportJson(), 'application/json'); U.toast('Project file downloaded'); }
+      if (a === 'export-json') { U.download(U.slug(store.project.book.title || store.state.room.name) + '.roomcraft.json', store.exportJson(), 'application/json'); U.toast('Project file downloaded'); }
       if (a === 'import-json') document.getElementById('importFile').click();
-      if (a === 'load-sample') U.confirm('Load the sample design?', 'This replaces your current room, budget, and mood board with the demo project. You can undo the room changes.', 'Load sample').then(function (ok) { if (ok) { store.loadSample(); U.toast('Sample design loaded'); } });
-      if (a === 'new-room') U.confirm('Start a blank room?', 'This clears the furniture in your current layout. Your mood board stays. You can undo this.', 'Start fresh').then(function (ok) { if (ok) { store.blank(); setTool('room'); app.setView('design'); U.toast('Blank room ready'); } });
+      if (a === 'add-room') RC.rooms.openAdd();
+      if (a === 'print-book') { app.setView('book'); setTimeout(function () { window.print(); }, 120); }
+      if (a === 'load-sample') U.confirm('Load the sample design into this room?', 'This replaces this room\'s layout, wall pieces, budget, and mood board with the demo living room. Your other rooms are not touched. You can undo the layout changes.', 'Load sample').then(function (ok) { if (ok) { store.loadSample(); U.toast('Sample design loaded'); } });
+      if (a === 'new-room') U.confirm('Clear this room?', 'This removes the furniture and wall pieces in this room. Its mood board stays, and your other rooms are not touched. You can undo this.', 'Clear room').then(function (ok) { if (ok) { store.blank(); setTool('room'); app.setView('design'); U.toast('Room cleared'); } });
     });
     document.getElementById('importFile').addEventListener('change', function (e) {
       var f = e.target.files[0]; if (!f) return;

@@ -163,6 +163,103 @@
     },
     mirror: function (w, d, col) {
       return r(0, 0, w, d, 1, col, sh(col, -0.3), 0.8) + r(1.5, 0.6, w - 3, d - 1.2, 0.5, '#DDE3E4');
+    },
+    recliner: function (w, d, col) {
+      var s = sh(col, -0.32), arm = w * 0.18, back = d * 0.26, foot = d * 0.2;
+      return r(0, 0, w, d - foot, 7, sh(col, -0.1), s, 0.9) + r(0.8, 0.8, w - 1.6, back, 6, sh(col, -0.02)) +
+        r(0, 0, arm, d - foot, 6, sh(col, -0.06), s, 0.6) + r(w - arm, 0, arm, d - foot, 6, sh(col, -0.06), s, 0.6) +
+        r(arm + 0.8, back + 0.4, w - 2 * arm - 1.6, d - foot - back - 2, 5, sh(col, 0.14), s, 0.5) +
+        r(arm + 1.5, d - foot - 0.5, w - 2 * arm - 3, foot, 4, sh(col, 0.06), s, 0.6) +
+        c(arm / 2, d * 0.3, Math.min(2.4, arm * 0.3), '#2E2A27') + c(w - arm / 2, d * 0.3, Math.min(2.4, arm * 0.3), '#2E2A27');
+    },
+    theaterrow: function (w, d, col) {
+      var n = 3, con = 7, seat = (w - con * (n - 1)) / n, out = '', s = sh(col, -0.32);
+      for (var i = 0; i < n; i++) {
+        var x = i * (seat + con);
+        out += '<g transform="translate(' + x.toFixed(2) + ' 0)">' + ART.recliner(seat, d, col) + '</g>';
+        if (i < n - 1) out += r(x + seat - 1, 2, con + 2, d * 0.62, 3, sh(col, -0.22), s, 0.6) + c(x + seat + con / 2, d * 0.16, 2, '#2E2A27') + c(x + seat + con / 2, d * 0.32, 2, '#2E2A27');
+      }
+      return out;
+    },
+    projector: function (w, d, col) {
+      var s = sh(col, -0.35);
+      return r(0, d * 0.08, w, d * 0.84, 2.5, col, s, 0.8) + r(w * 0.1, d * 0.2, w * 0.45, d * 0.15, 1, sh(col, -0.12)) +
+        c(w * 0.72, d * 0.5, d * 0.24, '#2E2A27', '#111', 0.5) + c(w * 0.72, d * 0.5, d * 0.13, '#6F8FB8') + c(w * 0.69, d * 0.46, d * 0.04, '#DCE8F5');
+    },
+    speaker: function (w, d, col) {
+      var s = sh(col, -0.35);
+      return r(0, 0, w, d, 1.5, col, s, 0.9) + r(1, 0.6, w - 2, d * 0.22, 1, sh(col, -0.2)) + c(w / 2, d * 0.55, w * 0.28, sh(col, -0.25), s, 0.5) + c(w / 2, d * 0.55, w * 0.1, sh(col, 0.15));
+    },
+    subwoofer: function (w, d, col) {
+      var s = sh(col, -0.35);
+      return r(0, 0, w, d, 2, col, s, 0.9) + c(w / 2, d / 2, w * 0.36, sh(col, -0.25), s, 0.5) + c(w / 2, d / 2, w * 0.2, sh(col, -0.1)) + c(w / 2, d / 2, w * 0.07, sh(col, 0.2));
+    },
+    avrack: function (w, d, col) {
+      var s = sh(col, -0.35), out = r(0, 0, w, d, 1.5, col, s, 1);
+      for (var i = 1; i < 4; i++) out += line(1.5, (d / 4) * i, w - 1.5, (d / 4) * i, sh(col, -0.2), 0.5);
+      return out + c(w * 0.82, d * 0.14, 1, '#7CC48A') + c(w * 0.82, d * 0.39, 1, '#6F8FB8');
+    },
+    /* ---------- wall pieces: front elevation, local coords 0..w by 0..h ---------- */
+    frame: function (w, h, col) {
+      var m = Math.max(1.2, Math.min(w, h) * 0.08), mat = Math.max(1.5, Math.min(w, h) * 0.1), rnd = U.rng(Math.round(w * 31 + h));
+      var hues = ['#C98E6B', '#8C9A84', '#D8C3A5', '#6F7C80', '#B9A58A'], a = hues[Math.floor(rnd() * hues.length)], b = hues[Math.floor(rnd() * hues.length)];
+      var ix = m + mat, iy = m + mat, iw = w - 2 * ix, ih = h - 2 * iy;
+      return r(0, 0, w, h, 0.6, col, sh(col, -0.35), 0.6) + r(m, m, w - 2 * m, h - 2 * m, 0, '#FBF9F5') +
+        r(ix, iy, iw, ih, 0, sh(a, 0.35)) + '<path d="M' + ix + ' ' + (iy + ih) + 'Q' + (ix + iw * 0.35) + ' ' + (iy + ih * 0.35) + ' ' + (ix + iw * 0.62) + ' ' + (iy + ih * 0.66) + 'T' + (ix + iw) + ' ' + (iy + ih * 0.5) + 'V' + (iy + ih) + 'Z" fill="' + a + '" opacity="0.85"/>' +
+        c(ix + iw * 0.74, iy + ih * 0.28, Math.min(iw, ih) * 0.12, b, null, 0, ' opacity="0.9"');
+    },
+    canvas: function (w, h, col) {
+      var rnd = U.rng(Math.round(w * 17 + h)), out = r(0, 0, w, h, 0.5, '#F3EEE6', sh(col, -0.3), 0.6);
+      var cols = ['#C98E6B', '#4A403A', '#D8C3A5', '#8C9A84', col];
+      for (var i = 0; i < 4; i++) out += e(w * (0.2 + rnd() * 0.6), h * (0.25 + rnd() * 0.5), w * (0.12 + rnd() * 0.2), h * (0.1 + rnd() * 0.2), cols[i], null, 0, ' opacity="0.8"');
+      return out;
+    },
+    gallery: function (w, h, col) {
+      var g = 3, cw = (w - g * 2) / 3, ch = (h - g) / 2, out = '';
+      for (var i = 0; i < 3; i++) for (var j = 0; j < 2; j++) out += '<g transform="translate(' + (i * (cw + g)).toFixed(2) + ' ' + (j * (ch + g)).toFixed(2) + ')">' + ART.frame(cw, ch, col) + '</g>';
+      return out;
+    },
+    roundmirror: function (w, h, col) {
+      return e(w / 2, h / 2, w / 2, h / 2, col, sh(col, -0.3), 0.8) + e(w / 2, h / 2, w / 2 - 2.2, h / 2 - 2.2, '#DDE5E8') +
+        '<path d="M' + (w * 0.28) + ' ' + (h * 0.36) + 'L' + (w * 0.44) + ' ' + (h * 0.22) + '" stroke="#FFFFFF" stroke-width="' + Math.max(0.8, w * 0.04) + '" stroke-linecap="round" opacity="0.8"/>';
+    },
+    tv: function (w, h, col) {
+      var b = Math.max(0.6, w * 0.012);
+      return r(0, 0, w, h, 1, col, '#111', 0.5) + r(b, b, w - 2 * b, h - 2 * b, 0.4, '#1C2230') +
+        '<path d="M' + b + ' ' + (h - b) + 'L' + (w * 0.42) + ' ' + b + 'H' + (w * 0.62) + 'L' + (w * 0.22) + ' ' + (h - b) + 'Z" fill="#FFFFFF" opacity="0.06"/>' + c(w / 2, h - b / 2, Math.max(0.3, b * 0.35), '#6F8FB8');
+    },
+    screen: function (w, h, col) {
+      var bd = Math.max(1.5, w * 0.03);
+      return r(0, 0, w, h, 0.5, col, '#111', 0.5) + r(bd, bd, w - 2 * bd, h - 2 * bd, 0, '#F4F4F6') +
+        r(-2, -3, w + 4, 3, 1.5, '#3A3531');
+    },
+    shelf: function (w, h, col) {
+      var books = ['#A8643E', '#8C9A84', '#D8C3A5', '#6F7C80', '#E9E1D3'], out = '', x = w * 0.08, i = 0;
+      while (x < w * 0.55) { var bh = 7 + (i % 3) * 1.5; out += r(x, -bh, 1.6, bh, 0.2, books[i % books.length]); x += 2; i++; }
+      out += e(w * 0.78, -3, 3, 3, '#7C9567') + r(w * 0.74, -2, 4, 2.5, 0.6, '#E7DED0');
+      return out + r(0, 0, w, h, 0.4, col, sh(col, -0.3), 0.5);
+    },
+    sconce: function (w, h, col) {
+      return e(w / 2, h * 0.45, w * 1.6, h * 0.9, '#FFE7B8', null, 0, ' opacity="0.25"') + r(w * 0.3, h * 0.55, w * 0.4, h * 0.45, 0.6, sh(col, -0.15)) +
+        '<path d="M0 ' + h * 0.55 + 'L' + w * 0.18 + ' 0H' + w * 0.82 + 'L' + w + ' ' + h * 0.55 + 'Z" fill="' + sh(col, 0.2) + '" stroke="' + sh(col, -0.3) + '" stroke-width="0.4"/>';
+    },
+    acoustic: function (w, h, col) {
+      var out = r(0, 0, w, h, 1, col, sh(col, -0.3), 0.6);
+      for (var y = 4; y < h - 2; y += 4) out += line(2, y, w - 2, y, sh(col, -0.12), 0.5);
+      return out;
+    },
+    soundbar: function (w, h, col) {
+      var out = r(0, 0, w, h, h / 2, col, '#111', 0.4);
+      for (var x = 3; x < w - 2; x += 1.6) out += c(x, h / 2, Math.max(0.25, h * 0.12), sh(col, 0.25));
+      return out;
+    },
+    window: function (w, h, col) {
+      return r(0, 0, w, h, 0.5, col, sh(col, -0.3), 0.8) + r(2, 2, w - 4, h - 4, 0, '#DCE8EE') +
+        line(w / 2, 2, w / 2, h - 2, col, 1.5) + line(2, h / 2, w - 2, h / 2, col, 1.5) + r(-2, h - 1, w + 4, 2.5, 0.5, sh(col, -0.05), sh(col, -0.3), 0.4);
+    },
+    door: function (w, h, col) {
+      return r(0, 0, w, h, 0.5, sh(col, -0.1), sh(col, -0.35), 0.8) + r(2.5, 2.5, w - 5, h - 2.5, 0.3, col) +
+        r(5, 6, w - 10, h * 0.38, 0.3, 'none', sh(col, -0.18), 0.5) + r(5, h * 0.5, w - 10, h * 0.44, 0.3, 'none', sh(col, -0.18), 0.5) + c(w - 6, h * 0.5, 1, BRASS);
     }
   };
 
@@ -197,10 +294,40 @@
     { type: 'plant', name: 'Fiddle Leaf Fig', cat: 'Decor', art: 'plant', w: 26, d: 26, price: 95, color: '#6E8B5E', colorable: true, desc: 'Tall, in clay pot', layer: 2 },
     { type: 'snakeplant', name: 'Snake Plant', cat: 'Decor', art: 'succulent', w: 14, d: 14, price: 55, color: '#7C9567', colorable: true, desc: 'Low maintenance', layer: 2 },
     { type: 'olive', name: 'Olive Tree', cat: 'Decor', art: 'plant', w: 30, d: 30, price: 165, color: '#8C9A84', colorable: true, desc: 'Silvery foliage', layer: 2 },
-    { type: 'mirror', name: 'Floor Mirror', cat: 'Decor', art: 'mirror', w: 30, d: 3, price: 285, color: BRASS, colorable: true, desc: 'Leans on a wall' }
+    { type: 'mirror', name: 'Floor Mirror', cat: 'Decor', art: 'mirror', w: 30, d: 3, price: 285, color: BRASS, colorable: true, desc: 'Leans on a wall' },
+
+    /* media room */
+    { type: 'recliner', name: 'Media Recliner', cat: 'Media', art: 'recliner', w: 36, d: 40, h: 40, price: 890, color: '#4A4049', colorable: true, desc: 'Power recline, cup holders' },
+    { type: 'theaterrow', name: 'Theater Seating Row', cat: 'Media', art: 'theaterrow', w: 118, d: 40, h: 40, price: 3290, color: '#3E3A44', colorable: true, desc: 'Three recliners with consoles' },
+    { type: 'projector', name: 'Ceiling Projector', cat: 'Media', art: 'projector', w: 16, d: 13, h: 6, price: 1490, color: '#E9E7E4', colorable: true, desc: '4K laser, ceiling mount', layer: 2, overhead: true },
+    { type: 'speaker', name: 'Tower Speaker', cat: 'Media', art: 'speaker', w: 10, d: 13, h: 42, price: 540, color: '#2E2A27', colorable: true, desc: 'Floor-standing, pair sold singly' },
+    { type: 'subwoofer', name: 'Subwoofer', cat: 'Media', art: 'subwoofer', w: 15, d: 16, h: 16, price: 620, color: '#2E2A27', colorable: true, desc: '12 in driver' },
+    { type: 'avrack', name: 'AV Equipment Rack', cat: 'Media', art: 'avrack', w: 22, d: 20, h: 36, price: 480, color: '#3A3531', colorable: true, desc: 'Receiver, streamer, consoles' },
+
+    /* wall pieces: w is width, h is height, y is the height of the center off the floor */
+    { type: 'print-sm', name: 'Framed Print 16 x 20', cat: 'Wall', art: 'frame', wall: true, w: 16, h: 20, d: 1, y: 57, price: 95, color: '#2E2A27', colorable: true, desc: 'Black frame, white mat' },
+    { type: 'print-lg', name: 'Framed Print 24 x 36', cat: 'Wall', art: 'frame', wall: true, w: 24, h: 36, d: 1.5, y: 57, price: 210, color: OAK, colorable: true, desc: 'Oak frame, white mat' },
+    { type: 'canvas', name: 'Abstract Canvas 40 x 30', cat: 'Wall', art: 'canvas', wall: true, w: 40, h: 30, d: 1.5, y: 57, price: 320, color: '#B9A58A', colorable: true, desc: 'Gallery wrapped' },
+    { type: 'gallery', name: 'Gallery Wall Set', cat: 'Wall', art: 'gallery', wall: true, w: 60, h: 36, d: 1, y: 57, price: 380, color: '#2E2A27', colorable: true, desc: 'Six frames, 2 in spacing' },
+    { type: 'wallmirror', name: 'Round Wall Mirror', cat: 'Wall', art: 'roundmirror', wall: true, w: 30, h: 30, d: 1.5, y: 60, price: 260, color: BRASS, colorable: true, desc: 'Brass rim, 30 in' },
+    { type: 'tv55', name: '55 in TV', cat: 'Wall', art: 'tv', wall: true, w: 48.5, h: 28, d: 2, y: 42, price: 650, color: '#1A1A1A', colorable: false, desc: 'Wall mounted, 4K' },
+    { type: 'tv65', name: '65 in TV', cat: 'Wall', art: 'tv', wall: true, w: 57, h: 33, d: 2, y: 42, price: 980, color: '#1A1A1A', colorable: false, desc: 'Wall mounted, 4K' },
+    { type: 'tv75', name: '75 in TV', cat: 'Wall', art: 'tv', wall: true, w: 66, h: 38, d: 2, y: 44, price: 1450, color: '#1A1A1A', colorable: false, desc: 'Wall mounted, 4K' },
+    { type: 'tv85', name: '85 in TV', cat: 'Wall', art: 'tv', wall: true, w: 75, h: 43, d: 2.5, y: 46, price: 2290, color: '#1A1A1A', colorable: false, desc: 'Wall mounted, 4K' },
+    { type: 'screen', name: 'Projection Screen 120 in', cat: 'Wall', art: 'screen', wall: true, w: 105, h: 59, d: 3, y: 54, price: 790, color: '#1E1E22', colorable: false, desc: '16:9, fixed frame' },
+    { type: 'soundbar', name: 'Soundbar', cat: 'Wall', art: 'soundbar', wall: true, w: 40, h: 3, d: 4, y: 22, price: 420, color: '#2E2A27', colorable: false, desc: 'Mounts below the TV' },
+    { type: 'acoustic', name: 'Acoustic Panel', cat: 'Wall', art: 'acoustic', wall: true, w: 24, h: 48, d: 2, y: 54, price: 140, color: '#5E5A66', colorable: true, desc: 'Fabric wrapped' },
+    { type: 'shelf', name: 'Floating Shelf', cat: 'Wall', art: 'shelf', wall: true, w: 36, h: 2, d: 9, y: 60, price: 85, color: WALNUT, colorable: true, desc: 'Walnut, 36 in' },
+    { type: 'sconce', name: 'Wall Sconce', cat: 'Wall', art: 'sconce', wall: true, w: 7, h: 12, d: 6, y: 66, price: 135, color: '#E9DFCF', colorable: true, desc: 'Plug-in, linen shade' },
+    { type: 'window', name: 'Window (reference)', cat: 'Wall', art: 'window', wall: true, w: 36, h: 48, d: 4, y: 54, price: 0, color: '#F4F1EC', colorable: true, desc: 'Marks an existing window', ref: true },
+    { type: 'doorway', name: 'Doorway (reference)', cat: 'Wall', art: 'door', wall: true, w: 32, h: 80, d: 4, y: 40, price: 0, color: '#EFE9E0', colorable: true, desc: 'Marks an existing door', ref: true }
   ];
+  /* typical heights in inches, used for wall elevations */
+  var HEIGHTS = { sofa: 32, loveseat: 32, sectional: 32, armchair: 30, diningchair: 32, ottoman: 17, coffeetable: 16, diningtable: 30, sidetable: 22, desk: 30,
+    bed: 44, kingbed: 50, nightstand: 24, dresser: 34, bookshelf: 72, media: 24, floorlamp: 64, tablelamp: 24, rug: 0.5, runner: 0.5, roundrug: 0.5,
+    plant: 64, snakeplant: 30, olive: 72, mirror: 66 };
   var byType = {};
-  ITEMS.forEach(function (it) { if (it.layer == null) it.layer = 1; it.demo = true; byType[it.type] = it; });
+  ITEMS.forEach(function (it) { if (it.layer == null) it.layer = 1; if (it.h == null) it.h = HEIGHTS[it.type] || 30; it.demo = true; byType[it.type] = it; });
 
   function art(type, w, d, color) {
     var def = byType[type]; if (!def) return '';
@@ -208,8 +335,8 @@
   }
   function thumb(type, color, cls) {
     var def = byType[type]; if (!def) return '';
-    var pad = 4, w = def.w, d = def.d;
-    return '<svg class="' + (cls || 'thumb') + '" viewBox="' + (-pad) + ' ' + (-pad) + ' ' + (w + pad * 2) + ' ' + (d + pad * 2) + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + art(type, w, d, color) + '</svg>';
+    var w = def.w, d = def.wall ? def.h : def.d, pad = Math.max(4, Math.max(w, d) * 0.06), top = def.art === 'shelf' ? 12 : 0;
+    return '<svg class="' + (cls || 'thumb') + '" viewBox="' + (-pad) + ' ' + (-pad - top) + ' ' + (w + pad * 2) + ' ' + (d + pad * 2 + top) + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + art(type, w, d, color) + '</svg>';
   }
 
   /* ---------- Demo paint colors (not tied to any real paint brand) ---------- */
@@ -217,7 +344,7 @@
     { name: 'Ivory Linen', hex: '#F4EEE4' }, { name: 'Rice Paper', hex: '#EDE6DA' }, { name: 'Oat Milk', hex: '#E4D6C3' },
     { name: 'Sandstone', hex: '#D8C3A5' }, { name: 'Warm Taupe', hex: '#C9B79C' }, { name: 'Clay Dust', hex: '#B9A58A' },
     { name: 'Sage Mist', hex: '#B7BEA6' }, { name: 'Olive Grove', hex: '#8C9A84' }, { name: 'Terracotta', hex: '#C98E6B' },
-    { name: 'Cinnamon', hex: '#9B6A4F' }, { name: 'Harbor Slate', hex: '#7D8B8E' }, { name: 'Espresso', hex: '#4A403A' }
+    { name: 'Cinnamon', hex: '#9B6A4F' }, { name: 'Harbor Slate', hex: '#7D8B8E' }, { name: 'Espresso', hex: '#4A403A' }, { name: 'Screening Room', hex: '#34303A' }
   ];
 
   /* ---------- Floor finishes, with installed cost per sq ft (demo estimates) ---------- */
@@ -237,10 +364,11 @@
     { id: 'sage-parquet', name: 'Sage and Walnut Parquet', note: 'Grounded, organic', wall: '#B7BEA6', floor: 'parquet', tone: '#9C6B43' },
     { id: 'terracotta-terrazzo', name: 'Terracotta and Terrazzo', note: 'Sunny, modern Mediterranean', wall: '#C98E6B', floor: 'terrazzo', tone: '#E9E3D8' },
     { id: 'slate-tile', name: 'Harbor Slate and Stone', note: 'Cool, calm, coastal', wall: '#7D8B8E', floor: 'tile', tone: '#DDD3C4' },
-    { id: 'espresso-oak', name: 'Espresso and Pale Oak', note: 'Moody, high contrast', wall: '#4A403A', floor: 'oak', tone: '#EFE3CF' }
+    { id: 'espresso-oak', name: 'Espresso and Pale Oak', note: 'Moody, high contrast', wall: '#4A403A', floor: 'oak', tone: '#EFE3CF' },
+    { id: 'cinema', name: 'Screening Room and Carpet', note: 'Dark walls for a brighter picture', wall: '#34303A', floor: 'carpet', tone: '#5A5260' }
   ];
 
-  var FLOOR_TONES = ['#EFE3CF', '#DCC6A6', '#CFAE86', '#B8875C', '#9C6B43', '#6E4A32', '#E9E3D8', '#CBC3B7', '#9E978D', '#6B6560'];
+  var FLOOR_TONES = ['#EFE3CF', '#DCC6A6', '#CFAE86', '#B8875C', '#9C6B43', '#6E4A32', '#E9E3D8', '#CBC3B7', '#9E978D', '#6B6560', '#5A5260'];
 
   /* SVG <pattern> for a floor. Units are inches when patternUnits=userSpaceOnUse */
   function floorPattern(id, material, tone, scale) {
@@ -311,7 +439,8 @@
     { id: 'bedroom', name: 'Bedroom', w: 13, l: 12 },
     { id: 'dining', name: 'Dining room', w: 12, l: 11 },
     { id: 'office', name: 'Home office', w: 11, l: 10 },
-    { id: 'studio', name: 'Studio', w: 22, l: 16 }
+    { id: 'studio', name: 'Studio', w: 22, l: 16 },
+    { id: 'media', name: 'Media room', w: 18, l: 15 }
   ];
 
   RC.catalog = {
@@ -319,7 +448,7 @@
     paints: PAINTS, floors: FLOORS, floorById: floorById, floorTones: FLOOR_TONES, combos: COMBOS,
     floorPattern: floorPattern, floorSwatchSvg: floorSwatchSvg,
     styles: STYLES, styleById: styleById, roomPresets: ROOM_PRESETS,
-    categories: ['All', 'Seating', 'Tables', 'Bedroom', 'Storage', 'Lighting', 'Rugs', 'Decor'],
+    categories: ['All', 'Seating', 'Tables', 'Bedroom', 'Storage', 'Lighting', 'Rugs', 'Decor', 'Media', 'Wall'],
     paintName: function (hex) {
       hex = U.normHex(hex);
       for (var i = 0; i < PAINTS.length; i++) if (U.normHex(PAINTS[i].hex) === hex) return PAINTS[i].name;

@@ -6,10 +6,23 @@
   <meta name="theme-color" content="#F5F5F7">
   <meta name="description" content="RoomCraft AI is a browser-based interior design studio. Plan a room, furnish it, choose finishes, collect inspiration, and track your budget.">
   <title>RoomCraft | Interior Design Studio</title>
-  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261129d">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261129d">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RoomCraft">
+  <meta property="og:title" content="RoomCraft | Design Smarter. Live Better.">
+  <meta property="og:description" content="Plan rooms to scale, furnish them, try wall and floor finishes, collect inspiration, and track your budget in one browser-based interior design studio.">
+  <meta property="og:url" content="https://roomcraftai.1wp.site/">
+  <meta property="og:image" content="https://roomcraftai.1wp.site/assets/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="675">
+  <meta property="og:image:alt" content="RoomCraft Interior Design Studio: Design Smarter. Live Better.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="RoomCraft | Design Smarter. Live Better.">
+  <meta name="twitter:description" content="Plan rooms to scale, furnish them, try finishes, collect inspiration, and track your budget.">
+  <meta name="twitter:image" content="https://roomcraftai.1wp.site/assets/og-image.jpg">
+  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261130a">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261130a">
   <style>.brand-logo{height:48px;width:auto;display:block}</style>
-  <link rel="stylesheet" href="css/styles.css?v=20261129d">
+  <link rel="stylesheet" href="css/styles.css?v=20261130a">
 </head>
 <body>
   <!-- Icon sprite -->
@@ -47,6 +60,12 @@
       <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol>
       <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></symbol>
       <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+      <symbol id="i-frame" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="1.5"/><path d="M3 15l5-4 4 3 3-2 6 4"/><path d="M9 21h6"/></symbol>
+      <symbol id="i-center" viewBox="0 0 24 24"><path d="M12 3v18"/><rect x="6" y="8" width="12" height="8" rx="1.5"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7h8"/></symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+      <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
       <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
       <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></symbol>
     </defs>
@@ -54,7 +73,7 @@
 
   <header class="topbar">
     <a class="brand" href="#" aria-label="RoomCraft Interior Design Studio home">
-      <img class="brand-logo" src="assets/logo.png?v=20261129d" width="542" height="168" alt="RoomCraft Interior Design Studio">
+      <img class="brand-logo" src="assets/logo.png?v=20261130a" width="542" height="168" alt="RoomCraft Interior Design Studio">
     </a>
 
     <nav class="mainnav" aria-label="Primary">
@@ -62,9 +81,25 @@
       <button class="navbtn" data-view="design" aria-current="page"><svg class="ic"><use href="#i-layout"/></svg><span>Design</span></button>
       <button class="navbtn" data-view="mood"><svg class="ic"><use href="#i-image"/></svg><span>Mood Board</span></button>
       <button class="navbtn" data-view="budget"><svg class="ic"><use href="#i-wallet"/></svg><span>Budget</span></button>
+      <button class="navbtn" data-view="book"><svg class="ic"><use href="#i-book"/></svg><span>Design Book</span></button>
     </nav>
 
     <div class="topbar-actions">
+      <div class="menu-wrap rooms-wrap">
+        <button class="room-btn" id="btnRooms" aria-haspopup="true" aria-expanded="false" title="Switch rooms or add a room">
+          <svg class="ic"><use href="#i-home"/></svg><span class="room-btn-txt"><strong id="roomBtnName">Living room</strong><small id="roomBtnCount">1 room</small></span><svg class="ic chev"><use href="#i-chev"/></svg>
+        </button>
+        <div class="menu room-menu" id="roomMenu" role="menu" hidden>
+          <p class="menu-label">Rooms in this design book</p>
+          <ul class="room-list" id="roomList"></ul>
+          <div class="room-grand"><span>Whole-home estimate</span><strong id="roomGrand">$0</strong></div>
+          <hr>
+          <button role="menuitem" data-raction="add"><svg class="ic"><use href="#i-plus"/></svg>Add a room</button>
+          <button role="menuitem" data-raction="dup"><svg class="ic"><use href="#i-copy"/></svg>Duplicate this room</button>
+          <button role="menuitem" data-raction="book"><svg class="ic"><use href="#i-book"/></svg>Open the design book</button>
+          <button role="menuitem" data-raction="del" id="roomDelete" class="danger"><svg class="ic"><use href="#i-trash"/></svg>Delete this room</button>
+        </div>
+      </div>
       <span class="save-state" id="saveState" title="Your work is saved in this browser"><span class="dot"></span><span class="txt">Saved locally</span></span>
       <button class="iconbtn" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="ic"><use href="#i-undo"/></svg></button>
       <button class="iconbtn" id="btnRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg class="ic"><use href="#i-redo"/></svg></button>
@@ -75,8 +110,10 @@
           <button role="menuitem" data-action="export-json"><svg class="ic"><use href="#i-download"/></svg>Export project file (JSON)</button>
           <button role="menuitem" data-action="import-json"><svg class="ic"><use href="#i-upload"/></svg>Import project file</button>
           <hr>
-          <button role="menuitem" data-action="load-sample"><svg class="ic"><use href="#i-spark"/></svg>Load sample design</button>
-          <button role="menuitem" data-action="new-room"><svg class="ic"><use href="#i-reset"/></svg>Start a blank room</button>
+          <button role="menuitem" data-action="load-sample"><svg class="ic"><use href="#i-spark"/></svg>Load sample design into this room</button>
+          <button role="menuitem" data-action="add-room"><svg class="ic"><use href="#i-plus"/></svg>Add a room</button>
+          <button role="menuitem" data-action="print-book"><svg class="ic"><use href="#i-print"/></svg>Print or save the design book (PDF)</button>
+          <button role="menuitem" data-action="new-room"><svg class="ic"><use href="#i-reset"/></svg>Clear this room</button>
         </div>
       </div>
     </div>
@@ -186,6 +223,22 @@
           </div>
           <div class="stage-stats" id="stageStats"></div>
         </div>
+        <div class="stage-bar">
+          <div class="mode-seg" role="group" aria-label="Planner view">
+            <button type="button" data-mode="plan" aria-pressed="true"><svg class="ic"><use href="#i-layout"/></svg>Floor plan</button>
+            <button type="button" data-mode="walls" aria-pressed="false"><svg class="ic"><use href="#i-frame"/></svg>Walls</button>
+          </div>
+          <div class="wall-picker" id="wallPicker" role="group" aria-label="Choose a wall">
+            <button type="button" data-wall="N" aria-pressed="true" title="North wall (top of the plan)">North<em></em></button>
+            <button type="button" data-wall="E" aria-pressed="false" title="East wall (right side of the plan)">East<em></em></button>
+            <button type="button" data-wall="S" aria-pressed="false" title="South wall (bottom of the plan)">South<em></em></button>
+            <button type="button" data-wall="W" aria-pressed="false" title="West wall (left side of the plan)">West<em></em></button>
+          </div>
+        </div>
+        <div class="wall-wrap" id="wallWrap">
+          <div class="plan-legend"><span class="pill pill-demo xs">Demo</span> <span id="wallCaption">North wall</span></div>
+          <div class="wall-view" id="wallView"></div>
+        </div>
         <div class="plan-wrap" id="planWrap">
           <svg id="plan" class="plan" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top-down floor plan"></svg>
           <div class="plan-toolbar" role="toolbar" aria-label="Plan options">
@@ -215,7 +268,20 @@
             <button class="iconbtn danger" data-sel="del" title="Remove (Delete)" aria-label="Remove"><svg class="ic"><use href="#i-trash"/></svg></button>
           </div>
         </div>
-        <p class="stage-foot">Drag the round handle to rotate, or a corner to resize (Shift keeps proportions). Click the name below, or double-click a piece, to rename it. Arrow keys nudge the selected piece, Shift moves a full foot.</p>
+        <div class="selbar" id="wallbar" hidden>
+          <div class="selbar-info">
+            <span class="selbar-thumb" id="wbThumb"></span>
+            <span><label class="selname" title="Click to rename this piece"><input id="wbName" type="text" maxlength="40" spellcheck="false" autocomplete="off" aria-label="Wall piece label, click to rename"><svg class="ic"><use href="#i-pen"/></svg></label><small id="wbMeta"></small></span>
+          </div>
+          <div class="selbar-actions">
+            <label class="colorchip" id="wbColorWrap" title="Frame or finish color"><input type="color" id="wbColor" aria-label="Wall piece color"><span id="wbColorDot"></span></label>
+            <button class="iconbtn" data-wsel="center" title="Center on the wall" aria-label="Center on the wall"><svg class="ic"><use href="#i-center"/></svg></button>
+            <button class="iconbtn" data-wsel="dup" title="Duplicate" aria-label="Duplicate"><svg class="ic"><use href="#i-copy"/></svg></button>
+            <button class="iconbtn danger" data-wsel="del" title="Remove (Delete)" aria-label="Remove"><svg class="ic"><use href="#i-trash"/></svg></button>
+          </div>
+        </div>
+        <p class="stage-foot stage-foot-wall">Drag a wall piece to move it, or a corner to resize. The dashed line marks 57 in, the standard center height for art. Snap lines up centers. Arrow keys nudge, Shift moves a full foot.</p>
+        <p class="stage-foot stage-foot-plan">Drag the round handle to rotate, or a corner to resize (Shift keeps proportions). Click the name below, or double-click a piece, to rename it. Arrow keys nudge the selected piece, Shift moves a full foot.</p>
         </div>
       </section>
     </section>
@@ -352,6 +418,30 @@
         <ul class="tips" id="dashTips"></ul>
       </div>
     </aside>
+
+    <!-- DESIGN BOOK VIEW -->
+    <section class="view view-book" aria-label="Design book">
+      <div class="panel view-panel book-bar">
+        <div class="view-head">
+          <div class="hero-copy">
+            <p class="eyebrow">Every room, one document</p>
+            <h1>Design <em>book</em></h1>
+            <p>A client-ready set of pages: cover, one page per room with the floor plan, wall elevations, palette, and pieces, then a whole-home budget. Print it, or choose Save as PDF in the print dialog.</p>
+          </div>
+          <div class="book-actions">
+            <button class="btn" id="bookAddRoom"><svg class="ic"><use href="#i-plus"/></svg>Add a room</button>
+            <button class="btn btn-primary" id="bookPrint"><svg class="ic"><use href="#i-print"/></svg>Print or save PDF</button>
+            <small id="bookCount"></small>
+          </div>
+        </div>
+        <div class="book-fields">
+          <label class="field"><span>Book title</span><input type="text" id="bookTitle" maxlength="60" placeholder="Home Design Book"></label>
+          <label class="field"><span>Prepared for</span><input type="text" id="bookClient" maxlength="60" placeholder="Client name"></label>
+          <label class="field"><span>Prepared by</span><input type="text" id="bookDesigner" maxlength="60" placeholder="Designer or studio"></label>
+        </div>
+      </div>
+      <div class="book-pages" id="bookPages"></div>
+    </section>
   </main>
 
   <!-- Mobile tab bar -->
@@ -359,10 +449,23 @@
     <button data-view="design" aria-current="page"><svg class="ic"><use href="#i-layout"/></svg><span>Design</span></button>
     <button data-view="mood"><svg class="ic"><use href="#i-image"/></svg><span>Mood</span></button>
     <button data-view="budget"><svg class="ic"><use href="#i-wallet"/></svg><span>Budget</span></button>
+    <button data-view="book"><svg class="ic"><use href="#i-book"/></svg><span>Book</span></button>
     <button data-view="summary"><svg class="ic"><use href="#i-summary"/></svg><span>Summary</span></button>
   </nav>
 
   <!-- Dialogs -->
+  <dialog class="modal" id="dlgRoom">
+    <form method="dialog">
+      <h3>Add a room</h3>
+      <p class="muted">Each room gets its own floor plan, walls, colors, mood board, and budget. All rooms appear in the design book.</p>
+      <label class="field"><span>Room name</span><input type="text" id="newRoomName" maxlength="40" placeholder="Living room"></label>
+      <div class="field"><span>Room type</span><div class="chips" id="newRoomPresets"></div></div>
+      <p class="hint" id="newRoomSize"></p>
+      <label class="check starter-row" id="newRoomStarterRow" hidden><input type="checkbox" id="newRoomStarter" checked> <span><strong>Start with a suggested layout</strong><small id="newRoomStarterNote"></small></span></label>
+      <div class="modal-actions"><button class="btn" type="button" onclick="this.closest('dialog').close('cancel')">Cancel</button><button class="btn btn-primary" value="ok">Add room</button></div>
+    </form>
+  </dialog>
+
   <dialog class="modal" id="dlgUrl">
     <form method="dialog">
       <h3>Add an image link</h3>
@@ -405,14 +508,17 @@
   <input type="file" id="importFile" accept="application/json,.json" hidden>
   <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
-  <script src="js/util.js?v=20261129d"></script>
-  <script src="js/catalog.js?v=20261129d"></script>
-  <script src="js/assets.js?v=20261129d"></script>
-  <script src="js/store.js?v=20261129d"></script>
-  <script src="js/planner.js?v=20261129d"></script>
-  <script src="js/moodboard.js?v=20261129d"></script>
-  <script src="js/budget.js?v=20261129d"></script>
-  <script src="js/dashboard.js?v=20261129d"></script>
-  <script src="js/app.js?v=20261129d"></script>
+  <script src="js/util.js?v=20261130a"></script>
+  <script src="js/catalog.js?v=20261130a"></script>
+  <script src="js/assets.js?v=20261130a"></script>
+  <script src="js/store.js?v=20261130a"></script>
+  <script src="js/planner.js?v=20261130a"></script>
+  <script src="js/walls.js?v=20261130a"></script>
+  <script src="js/rooms.js?v=20261130a"></script>
+  <script src="js/book.js?v=20261130a"></script>
+  <script src="js/moodboard.js?v=20261130a"></script>
+  <script src="js/budget.js?v=20261130a"></script>
+  <script src="js/dashboard.js?v=20261130a"></script>
+  <script src="js/app.js?v=20261130a"></script>
 </body>
 </html>

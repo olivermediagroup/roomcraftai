@@ -73,6 +73,7 @@
     if (s.ui.grid) html += '<rect class="grid" x="0" y="0" width="' + W + '" height="' + L + '" fill="url(#gridPat)" pointer-events="none"/>';
 
     html += scaleBar();
+    html += wallMarks(s, T);
     html += '<g id="itemsLayer"></g><g id="labelLayer" pointer-events="none"></g><g id="guideLayer" pointer-events="none"></g><g id="selLayer"></g>';
     svg.innerHTML = html;
     renderItems();
@@ -111,6 +112,21 @@
 
   function label(it) { return (it.label && String(it.label).trim()) || def(it).name; }
   P.label = function (it) { return label(it); };
+
+  /* wall pieces show as slim bars on the wall they hang on; click one to open that wall */
+  function wallMarks(s, T) {
+    var W = s.room.width, L = s.room.length, out = '<g class="wall-marks">';
+    (s.walls || []).forEach(function (it) {
+      var d = C.byType[it.type], z = RC.walls.size(it), a = it.x - z.w / 2, t = T * 0.62, o = (T - t) / 2, x, y, w, h;
+      if (it.wall === 'N') { x = a; y = -T + o; w = z.w; h = t; }
+      else if (it.wall === 'S') { x = W - a - z.w; y = L + o; w = z.w; h = t; }
+      else if (it.wall === 'E') { x = W + o; y = a; w = t; h = z.w; }
+      else { x = -T + o; y = L - a - z.w; w = t; h = z.w; }
+      var fill = d.art === 'tv' || d.art === 'screen' ? '#1C2230' : d.type === 'window' ? '#CFE0E8' : d.type === 'doorway' ? '#FFFFFF' : (it.color || d.color);
+      out += '<rect class="wall-mark" data-wmark="' + it.id + '" x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '" width="' + w.toFixed(2) + '" height="' + h.toFixed(2) + '" rx="' + (t / 3).toFixed(2) + '" fill="' + fill + '"><title>' + U.esc(RC.walls.label(it)) + ', ' + RC.walls.name(it.wall) + '</title></rect>';
+    });
+    return out + '</g>';
+  }
 
   function sortedItems() {
     return store.state.items.slice().sort(function (a, b) { return def(a).layer - def(b).layer; });
@@ -231,6 +247,8 @@
   /* ---------- item actions ---------- */
   P.addItem = function (type, x, y) {
     var d = C.byType[type]; if (!d) return;
+    if (d.wall) return RC.walls.add(type);
+    if (RC.walls && RC.walls.active()) { RC.walls.setMode('plan'); x = null; }
     var room = store.state.room;
     if (x == null) {
       var off = (cascade++ % 6) * 6 - 15;
@@ -291,6 +309,8 @@
   function onDown(e) {
     if (drag || pdrag) return;
     if (e.button != null && e.button > 0) return;
+    var wm = e.target.closest && e.target.closest('[data-wmark]');
+    if (wm) { var wi = RC.walls.find(wm.getAttribute('data-wmark')); if (wi) { e.preventDefault(); RC.walls.select(wi.id); RC.walls.setMode('walls', wi.wall); } return; }
     var handle = e.target.closest('[data-handle="rotate"]');
     var rs = e.target.closest('[data-handle="resize"]');
     var g = e.target.closest('.item');
@@ -396,8 +416,9 @@
     card.addEventListener('dragstart', function (e) { e.preventDefault(); });
   };
 
+  function surface() { return RC.walls && RC.walls.active() ? document.getElementById('wallWrap') : wrap; }
   function overPlan(cx, cy) {
-    var r = wrap.getBoundingClientRect();
+    var r = surface().getBoundingClientRect();
     return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
   }
 
@@ -407,7 +428,7 @@
       if (Math.hypot(e.clientX - pdrag.sx, e.clientY - pdrag.sy) < 7) return;
       pdrag.active = true;
       var d = C.byType[pdrag.type], k = pxPerInch();
-      var gw = Math.max(44, d.w * k), gh = Math.max(44, d.d * k);
+      var gw = Math.max(44, d.w * k), gh = Math.max(44, (d.wall ? d.h : d.d) * k);
       var ghost = document.createElement('div');
       ghost.className = 'drag-ghost';
       ghost.style.width = gw + 'px'; ghost.style.height = gh + 'px';
@@ -420,7 +441,7 @@
     e.preventDefault();
     pdrag.ghost.style.transform = 'translate(' + (e.clientX - pdrag.gw / 2) + 'px,' + (e.clientY - pdrag.gh / 2) + 'px)';
     var over = overPlan(e.clientX, e.clientY);
-    wrap.classList.toggle('drop-active', over);
+    surface().classList.toggle('drop-active', over);
     pdrag.ghost.classList.toggle('over', over);
   }
 
@@ -433,8 +454,9 @@
     if (pd.ghost) pd.ghost.remove();
     pd.card.classList.remove('is-source');
     document.body.classList.remove('is-palette-dragging');
-    wrap.classList.remove('drop-active');
+    wrap.classList.remove('drop-active'); document.getElementById('wallWrap').classList.remove('drop-active');
     if (!cancelled && overPlan(e.clientX, e.clientY)) {
+      if (C.byType[pd.type].wall || RC.walls.active()) { P.addItem(pd.type); return; }
       var p = toSvg(e.clientX, e.clientY);
       P.addItem(pd.type, p.x, p.y);
     }
@@ -443,6 +465,7 @@
   /* ---------- keyboard ---------- */
   function onKey(e) {
     if (U.isTyping(e) || !selectedId) return;
+    if (RC.walls && RC.walls.active()) return;
     if (!document.getElementById('app').matches('[data-view="design"]')) return;
     if (document.querySelector('dialog[open]')) return;
     var step = e.shiftKey ? 12 : 1, k = e.key;
