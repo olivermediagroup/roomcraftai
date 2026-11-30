@@ -53,6 +53,7 @@ To test on a phone, run the server, connect the phone to the same Wi-Fi, and ope
 | Rooms | A project holds any number of rooms. The room switcher in the header lists every room with its total and a whole-home estimate, and adds, duplicates, reorders, or deletes rooms. Each room keeps its own plan, walls, colors, mood board, and budget |
 | Design book | A printable set of pages: a cover with the book title, client, and whole-home estimate, one page per room with the floor plan, wall elevations, palette, design direction, budget, and piece list, then a whole-home budget table. Print it, or choose Save as PDF in the print dialog |
 | Colors | Six one-tap modern wall and floor pairings, 12 demo paint colors plus a custom picker for walls, and six floor finishes (oak, parquet, stone tile, terrazzo, concrete, carpet) with tone swatches |
+| Your palettes | Add your own color palettes from the Colors panel or Project menu. Upload Adobe swatch files (.ase, from Adobe Color, Illustrator, Photoshop, InDesign), Photoshop swatches (.aco), GIMP palettes (.gpl), JSON or design token files, CSV, CSS, or any text with hex or rgb colors. Upload a photo and the app pulls its main colors. Paste hex codes or a Coolors link. Or connect an API: The Color API (free, no key) builds a harmony from any starting color, and any https link that returns JSON or text with colors works too, with an optional key header. API palettes can be refreshed. Keys stay in that browser only and never go into exported project files (the service must allow browser requests, CORS). Palettes are shared by every room, travel in the project file, and are kept when you import another project. Tap a color to apply it to the walls, the floor tone, or the mood board |
 | Mood board | Upload images (or drop or paste them), add image links, demo inspiration cards, demo material swatches, colors, and style notes that start from the room's design style. Drag the grip to reorder. Filter by type. Apply a color card to the walls in one tap |
 | Budget | Groups placed items with quantity controls and editable unit prices, optional paint and flooring estimates from the room size, other costs, sales tax, a target with remaining balance, CSV download, and print |
 | Dashboard | Room summary, a perspective color preview, area and floor coverage, live total with a target meter, an editable target, a change indicator each time the total moves, a running budget by category, palette, item list, and a rule-based design assistant (offline) |
@@ -161,6 +162,7 @@ js/store.js         Project with rooms, localStorage persistence, undo and redo,
 js/planner.js       SVG planner: rendering, drag and drop, rotate, guides, PNG export
 js/walls.js         Wall elevations: drawing, wall pieces, height and gap guides
 js/rooms.js         Room switcher and the add room dialog
+js/palettes.js      Your palettes: swatch file, image, paste, and API import
 js/book.js          Design book pages and printing
 js/moodboard.js     Mood board: uploads, links, materials, colors, notes, reorder
 js/budget.js        Budget math and the budget view

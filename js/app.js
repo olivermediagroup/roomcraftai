@@ -39,7 +39,7 @@
   };
 
   function setTool(t) {
-    U.$$('.seg-btn').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tool') === t)); });
+    U.$$('.seg-btn[data-tool]').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tool') === t)); });
     U.$$('.tool-pane').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== t; });
     store.state.ui.tool = t; store.persist();
   }
@@ -130,7 +130,7 @@
     }).join('');
     setVal('wallCustom', wall.toLowerCase());
     document.getElementById('wallName').textContent = C.paintName(wall);
-    document.getElementById('wallHex').textContent = wall + '  |  Demo paint';
+    document.getElementById('wallHex').textContent = wall + '  |  ' + (C.paints.some(function (p) { return U.normHex(p.hex) === wall; }) ? 'Demo paint' : RC.palettes.nameFor(wall) ? 'Your palette' : 'Custom color');
 
     document.getElementById('floorMaterials').innerHTML = C.floors.map(function (f) {
       var on = s.colors.floor === f.id;
@@ -172,6 +172,7 @@
     RC.planner.init();
     RC.walls.init();
     RC.rooms.init();
+    RC.palettes.init();
     RC.book.init();
     RC.budget.init();
     RC.mood.init();
@@ -187,7 +188,7 @@
 
     /* nav */
     U.$$('.navbtn, .tabbar button').forEach(function (b) { b.addEventListener('click', function () { app.setView(b.getAttribute('data-view')); }); });
-    U.$$('.seg-btn').forEach(function (b) { b.addEventListener('click', function () { setTool(b.getAttribute('data-tool')); }); });
+    U.$$('.seg-btn[data-tool]').forEach(function (b) { b.addEventListener('click', function () { setTool(b.getAttribute('data-tool')); }); });
 
     /* room setup */
     document.getElementById('roomName').addEventListener('change', function (e) {
@@ -299,6 +300,7 @@
       if (a === 'export-json') { U.download(U.slug(store.project.book.title || store.state.room.name) + '.roomcraft.json', store.exportJson(), 'application/json'); U.toast('Project file downloaded'); }
       if (a === 'import-json') document.getElementById('importFile').click();
       if (a === 'add-room') RC.rooms.openAdd();
+      if (a === 'import-palette') { app.setView('design'); RC.palettes.open(); }
       if (a === 'print-book') { app.setView('book'); setTimeout(function () { window.print(); }, 120); }
       if (a === 'load-sample') U.confirm('Load the sample design into this room?', 'This replaces this room\'s layout, wall pieces, budget, and mood board with the demo living room. Your other rooms are not touched. You can undo the layout changes.', 'Load sample').then(function (ok) { if (ok) { store.loadSample(); U.toast('Sample design loaded'); } });
       if (a === 'new-room') U.confirm('Clear this room?', 'This removes the furniture and wall pieces in this room. Its mood board stays, and your other rooms are not touched. You can undo this.', 'Clear room').then(function (ok) { if (ok) { store.blank(); setTool('room'); app.setView('design'); U.toast('Room cleared'); } });

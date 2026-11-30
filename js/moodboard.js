@@ -209,12 +209,16 @@
     /* Color */
     var dlgColor = document.getElementById('dlgColor'), ci = document.getElementById('colorInput'), cn = document.getElementById('colorName');
     var sugg = document.getElementById('colorSuggest');
-    sugg.innerHTML = C.paints.map(function (p) { return '<button type="button" class="swatch" style="--c:' + p.hex + '" data-hex="' + p.hex + '" data-name="' + p.name + '" title="' + p.name + '" aria-label="' + p.name + '"></button>'; }).join('');
+    function renderSugg() {
+      var mine = RC.palettes ? RC.palettes.allColors() : [], seen = {};
+      sugg.innerHTML = mine.concat(C.paints).filter(function (p) { var h = U.normHex(p.hex); if (seen[h]) return false; seen[h] = 1; return true; }).slice(0, 36).map(function (p) { return '<button type="button" class="swatch" style="--c:' + p.hex + '" data-hex="' + p.hex + '" data-name="' + U.esc(p.name) + '" title="' + U.esc(p.name) + '" aria-label="' + U.esc(p.name) + '"></button>'; }).join('');
+    }
+    renderSugg();
     sugg.addEventListener('click', function (e) {
       var b = e.target.closest('[data-hex]'); if (!b) return;
       ci.value = b.getAttribute('data-hex').toLowerCase(); cn.value = b.getAttribute('data-name');
     });
-    document.getElementById('moodAddColor').addEventListener('click', function () { cn.value = ''; dlgColor.showModal(); });
+    document.getElementById('moodAddColor').addEventListener('click', function () { cn.value = ''; renderSugg(); dlgColor.showModal(); });
     dlgColor.addEventListener('close', function () {
       if (dlgColor.returnValue !== 'ok') return;
       add({ kind: 'color', color: ci.value, title: cn.value.trim() || C.paintName(ci.value), tag: 'Color' });

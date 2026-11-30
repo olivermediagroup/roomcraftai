@@ -452,7 +452,8 @@
     paintName: function (hex) {
       hex = U.normHex(hex);
       for (var i = 0; i < PAINTS.length; i++) if (U.normHex(PAINTS[i].hex) === hex) return PAINTS[i].name;
-      return 'Custom mix';
+      var mine = RC.palettes && RC.palettes.nameFor(hex);
+      return mine || 'Custom mix';
     }
   };
 })();

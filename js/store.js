@@ -61,7 +61,8 @@
     var seen = {};
     rooms.forEach(function (r) { if (seen[r.id]) r.id = U.uid('rm'); seen[r.id] = 1; });
     var active = raw && raw.active && rooms.some(function (r) { return r.id === raw.active; }) ? raw.active : rooms[0].id;
-    return { version: 2, active: active, rooms: rooms, book: Object.assign(bookDefaults(), raw && raw.book || {}) };
+    var palettes = RC.palettes ? RC.palettes.sanitize(raw && raw.palettes) : (raw && raw.palettes) || [];
+    return { version: 2, active: active, rooms: rooms, book: Object.assign(bookDefaults(), raw && raw.book || {}), palettes: palettes };
   }
   function activeRoom(p) { for (var i = 0; i < p.rooms.length; i++) if (p.rooms[i].id === p.active) return p.rooms[i]; return p.rooms[0]; }
 
@@ -221,8 +222,10 @@
     var o = JSON.parse(text);
     var proj = o && o.project ? o.project : o;
     if (!proj || !(proj.room || (Array.isArray(proj.rooms) && proj.rooms.length))) throw new Error('Not a RoomCraft project file');
-    var ui = store.state && store.state.ui;
+    var ui = store.state && store.state.ui, mine = store.project && store.project.palettes || [];
     store.project = hydrateProject(proj);
+    /* palettes are your library: keep the ones you already had alongside any in the file */
+    mine.forEach(function (p) { if (!store.project.palettes.some(function (x) { return x.id === p.id; })) store.project.palettes.push(p); });
     store.state = activeRoom(store.project);
     if (ui) shareUi({ ui: ui }, store.state);
     resetHistory(); writeNow(); store.emit('replace');

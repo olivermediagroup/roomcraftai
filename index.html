@@ -19,10 +19,10 @@
   <meta name="twitter:title" content="RoomCraft | Design Smarter. Live Better.">
   <meta name="twitter:description" content="Plan rooms to scale, furnish them, try finishes, collect inspiration, and track your budget.">
   <meta name="twitter:image" content="https://roomcraftai.1wp.site/assets/og-image.jpg">
-  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261130a">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261130a">
+  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261130b">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261130b">
   <style>.brand-logo{height:48px;width:auto;display:block}</style>
-  <link rel="stylesheet" href="css/styles.css?v=20261130a">
+  <link rel="stylesheet" href="css/styles.css?v=20261130b">
 </head>
 <body>
   <!-- Icon sprite -->
@@ -73,7 +73,7 @@
 
   <header class="topbar">
     <a class="brand" href="#" aria-label="RoomCraft Interior Design Studio home">
-      <img class="brand-logo" src="assets/logo.png?v=20261130a" width="542" height="168" alt="RoomCraft Interior Design Studio">
+      <img class="brand-logo" src="assets/logo.png?v=20261130b" width="542" height="168" alt="RoomCraft Interior Design Studio">
     </a>
 
     <nav class="mainnav" aria-label="Primary">
@@ -109,6 +109,7 @@
           <button role="menuitem" data-action="export-png"><svg class="ic"><use href="#i-camera"/></svg>Export floor plan (PNG)</button>
           <button role="menuitem" data-action="export-json"><svg class="ic"><use href="#i-download"/></svg>Export project file (JSON)</button>
           <button role="menuitem" data-action="import-json"><svg class="ic"><use href="#i-upload"/></svg>Import project file</button>
+          <button role="menuitem" data-action="import-palette"><svg class="ic"><use href="#i-palette"/></svg>Import a color palette</button>
           <hr>
           <button role="menuitem" data-action="load-sample"><svg class="ic"><use href="#i-spark"/></svg>Load sample design into this room</button>
           <button role="menuitem" data-action="add-room"><svg class="ic"><use href="#i-plus"/></svg>Add a room</button>
@@ -200,6 +201,19 @@
             <input type="color" id="wallCustom" aria-label="Custom wall color">
             <span><strong id="wallName">Custom</strong><small id="wallHex"></small></span>
           </label>
+
+          <div class="pane-head mt">
+            <div class="pal-top-row"><h2>Your palettes</h2>
+            <button class="btn btn-sm" id="btnAddPalette" type="button"><svg class="ic"><use href="#i-plus"/></svg>Add palette</button></div>
+            <p>Upload a swatch file or photo, paste colors, or connect a palette API.</p>
+          </div>
+          <div class="pal-apply" id="paletteApply" role="group" aria-label="Tap a color to apply it to" hidden>
+            <span>Tap a color for</span>
+            <button type="button" class="chip" data-apply="wall">Walls</button>
+            <button type="button" class="chip" data-apply="floor">Floor tone</button>
+            <button type="button" class="chip" data-apply="mood">Mood board</button>
+          </div>
+          <div class="pal-list" id="paletteList"></div>
 
           <div class="pane-head mt">
             <h2>Floor</h2>
@@ -497,6 +511,65 @@
     </form>
   </dialog>
 
+  <dialog class="modal modal-wide" id="dlgPalette">
+    <form method="dialog">
+      <h3>Add a color palette</h3>
+      <p class="muted">Bring in brand colors, a client's paint picks, or a palette from your favorite color tool. Saved palettes work in every room of this project.</p>
+      <div class="seg pal-tabs" role="tablist">
+        <button type="button" class="seg-btn" role="tab" data-ptab="upload" aria-selected="true"><svg class="ic"><use href="#i-upload"/></svg>Upload</button>
+        <button type="button" class="seg-btn" role="tab" data-ptab="paste" aria-selected="false"><svg class="ic"><use href="#i-note"/></svg>Paste</button>
+        <button type="button" class="seg-btn" role="tab" data-ptab="api" aria-selected="false"><svg class="ic"><use href="#i-link"/></svg>Connect API</button>
+      </div>
+
+      <div data-ppane="upload">
+        <label class="pal-drop" id="palDrop">
+          <input type="file" id="palFile" accept=".ase,.aco,.gpl,.json,.csv,.txt,.css,.scss,.svg,image/*">
+          <svg class="ic"><use href="#i-upload"/></svg>
+          <strong>Choose a file or drop it here</strong>
+          <small>Adobe swatches (.ase), Photoshop swatches (.aco), GIMP palettes (.gpl), JSON, CSV, CSS, or text with hex codes. Or upload a photo and the app pulls its main colors.</small>
+        </label>
+      </div>
+
+      <div data-ppane="paste" hidden>
+        <label class="field"><span>Colors or a share link</span>
+          <textarea id="palPaste" rows="5" placeholder="#C98E6B Terracotta&#10;#8C9A84 Olive Grove&#10;rgb(234, 226, 212) Linen&#10;or a Coolors link: coolors.co/palette/264653-2a9d8f-e9c46a"></textarea>
+        </label>
+        <button type="button" class="btn btn-sm" id="palRead"><svg class="ic"><use href="#i-check"/></svg>Read colors</button>
+      </div>
+
+      <div data-ppane="api" hidden>
+        <label class="field"><span>Source</span>
+          <select id="palApiSrc">
+            <option value="colorapi">The Color API (free, no key needed)</option>
+            <option value="custom">Your own palette API or JSON link</option>
+          </select>
+        </label>
+        <div class="pal-api-grid" id="palApiPreset">
+          <label class="field"><span>Start from</span><input type="color" id="palApiSeed" value="#c98e6b"></label>
+          <label class="field"><span>Harmony</span><select id="palApiMode"></select></label>
+          <label class="field"><span>Colors</span><input type="number" id="palApiCount" min="3" max="12" value="6"></label>
+        </div>
+        <div id="palApiCustom" hidden>
+          <label class="field"><span>API link (https)</span><input type="url" id="palApiUrl" placeholder="https://api.example.com/palettes/brand"></label>
+          <div class="pal-api-grid two">
+            <label class="field"><span>Key header (optional)</span><input type="text" id="palApiHeader" placeholder="Authorization or X-API-Key"></label>
+            <label class="field"><span>API key (optional)</span><input type="password" id="palApiKey" autocomplete="off"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="palApiRemember"> <span><strong>Remember the key in this browser</strong><small>Used for Refresh. Keys are never saved in exported project files.</small></span></label>
+          <p class="hint">Any link that returns JSON or text with hex colors works, such as a brand system, design token file, or your own endpoint. The service must allow browser requests (CORS).</p>
+        </div>
+        <button type="button" class="btn btn-sm" id="palFetch"><svg class="ic"><use href="#i-link"/></svg>Fetch palette</button>
+      </div>
+
+      <p class="pal-status" id="palStatus" role="status" aria-live="polite"></p>
+      <div class="pal-preview-wrap" id="palPreviewWrap" hidden>
+        <label class="field"><span>Palette name</span><input type="text" id="palName" maxlength="40" placeholder="My palette"></label>
+        <div class="pal-preview" id="palPreview"></div>
+      </div>
+      <div class="modal-actions"><button class="btn" type="button" onclick="this.closest('dialog').close('cancel')">Cancel</button><button class="btn btn-primary" value="ok" id="palSave" disabled>Save palette</button></div>
+    </form>
+  </dialog>
+
   <dialog class="modal" id="dlgConfirm">
     <form method="dialog">
       <h3 id="confirmTitle">Are you sure?</h3>
@@ -508,17 +581,18 @@
   <input type="file" id="importFile" accept="application/json,.json" hidden>
   <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
-  <script src="js/util.js?v=20261130a"></script>
-  <script src="js/catalog.js?v=20261130a"></script>
-  <script src="js/assets.js?v=20261130a"></script>
-  <script src="js/store.js?v=20261130a"></script>
-  <script src="js/planner.js?v=20261130a"></script>
-  <script src="js/walls.js?v=20261130a"></script>
-  <script src="js/rooms.js?v=20261130a"></script>
-  <script src="js/book.js?v=20261130a"></script>
-  <script src="js/moodboard.js?v=20261130a"></script>
-  <script src="js/budget.js?v=20261130a"></script>
-  <script src="js/dashboard.js?v=20261130a"></script>
-  <script src="js/app.js?v=20261130a"></script>
+  <script src="js/util.js?v=20261130b"></script>
+  <script src="js/catalog.js?v=20261130b"></script>
+  <script src="js/assets.js?v=20261130b"></script>
+  <script src="js/store.js?v=20261130b"></script>
+  <script src="js/planner.js?v=20261130b"></script>
+  <script src="js/walls.js?v=20261130b"></script>
+  <script src="js/rooms.js?v=20261130b"></script>
+  <script src="js/palettes.js?v=20261130b"></script>
+  <script src="js/book.js?v=20261130b"></script>
+  <script src="js/moodboard.js?v=20261130b"></script>
+  <script src="js/budget.js?v=20261130b"></script>
+  <script src="js/dashboard.js?v=20261130b"></script>
+  <script src="js/app.js?v=20261130b"></script>
 </body>
 </html>
