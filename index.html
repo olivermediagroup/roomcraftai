@@ -19,10 +19,10 @@
   <meta name="twitter:title" content="RoomCraft | Design Smarter. Live Better.">
   <meta name="twitter:description" content="Plan rooms to scale, furnish them, try finishes, collect inspiration, and track your budget.">
   <meta name="twitter:image" content="https://roomcraftai.1wp.site/assets/og-image.jpg">
-  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261130e">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261130e">
+  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261130f">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261130f">
   <style>.brand-logo{height:48px;width:auto;display:block}</style>
-  <link rel="stylesheet" href="css/styles.css?v=20261130e">
+  <link rel="stylesheet" href="css/styles.css?v=20261130f">
 </head>
 <body>
   <!-- Icon sprite -->
@@ -67,17 +67,21 @@
       <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></symbol>
       <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
       <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+      <symbol id="i-homes" viewBox="0 0 24 24"><path d="M2.5 11.5L8 7l5.5 4.5V20h-11z"/><path d="M11 9l5-4 5.5 4.5V20H13.5"/><path d="M6.5 20v-4h3v4"/></symbol>
+      <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
       <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></symbol>
     </defs>
   </svg>
 
   <header class="topbar">
     <a class="brand" href="#" aria-label="RoomCraft Interior Design Studio home">
-      <img class="brand-logo" src="assets/logo.png?v=20261130e" width="542" height="168" alt="RoomCraft Interior Design Studio">
+      <img class="brand-logo" src="assets/logo.png?v=20261130f" width="542" height="168" alt="RoomCraft Interior Design Studio">
     </a>
 
     <nav class="mainnav" aria-label="Primary">
       <span class="nav-ind" aria-hidden="true"></span>
+      <button class="navbtn" data-view="homes"><svg class="ic"><use href="#i-homes"/></svg><span>Homes</span></button>
       <button class="navbtn" data-view="design" aria-current="page"><svg class="ic"><use href="#i-layout"/></svg><span>Design</span></button>
       <button class="navbtn" data-view="budget"><svg class="ic"><use href="#i-wallet"/></svg><span>Budget</span></button>
       <button class="navbtn" data-view="book"><svg class="ic"><use href="#i-book"/></svg><span>Design Book</span></button>
@@ -89,7 +93,7 @@
           <svg class="ic"><use href="#i-home"/></svg><span class="room-btn-txt"><strong id="roomBtnName">Living room</strong><small id="roomBtnCount">1 room</small></span><svg class="ic chev"><use href="#i-chev"/></svg>
         </button>
         <div class="menu room-menu" id="roomMenu" role="menu" hidden>
-          <p class="menu-label">Rooms in this design book</p>
+          <p class="menu-label">Rooms in <span id="roomMenuHome">this home</span></p>
           <ul class="room-list" id="roomList"></ul>
           <div class="room-grand"><span>Whole-home estimate</span><strong id="roomGrand">$0</strong></div>
           <hr>
@@ -97,23 +101,31 @@
           <button role="menuitem" data-raction="dup"><svg class="ic"><use href="#i-copy"/></svg>Duplicate this room</button>
           <button role="menuitem" data-raction="book"><svg class="ic"><use href="#i-book"/></svg>Open the design book</button>
           <button role="menuitem" data-raction="del" id="roomDelete" class="danger"><svg class="ic"><use href="#i-trash"/></svg>Delete this room</button>
+          <hr>
+          <button role="menuitem" data-raction="home-details"><svg class="ic"><use href="#i-info"/></svg>Home details</button>
+          <button role="menuitem" data-raction="homes"><svg class="ic"><use href="#i-homes"/></svg>All homes</button>
+          <button role="menuitem" data-raction="new-home"><svg class="ic"><use href="#i-plus"/></svg>New home</button>
         </div>
       </div>
-      <span class="save-state" id="saveState" title="Your work is saved in this browser"><span class="dot"></span><span class="txt">Saved locally</span></span>
+      <span class="save-state" id="saveState" title="Your homes are saved in this browser"><span class="dot"></span><span class="txt">Saved in this browser</span></span>
       <button class="iconbtn" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="ic"><use href="#i-undo"/></svg></button>
       <button class="iconbtn" id="btnRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg class="ic"><use href="#i-redo"/></svg></button>
       <div class="menu-wrap">
         <button class="btn btn-ghost" id="btnProject" aria-haspopup="true" aria-expanded="false"><svg class="ic"><use href="#i-more"/></svg><span class="hide-sm">Project</span></button>
         <div class="menu" id="projectMenu" role="menu" hidden>
-          <button role="menuitem" data-action="export-png"><svg class="ic"><use href="#i-camera"/></svg>Export floor plan (PNG)</button>
-          <button role="menuitem" data-action="export-json"><svg class="ic"><use href="#i-download"/></svg>Export project file (JSON)</button>
-          <button role="menuitem" data-action="import-json"><svg class="ic"><use href="#i-upload"/></svg>Import project file</button>
+          <p class="menu-label in-home">This home</p>
+          <button role="menuitem" class="in-home" data-action="export-png"><svg class="ic"><use href="#i-camera"/></svg>Export floor plan (PNG)</button>
+          <button role="menuitem" class="in-home" data-action="export-home"><svg class="ic"><use href="#i-download"/></svg>Export this home (file)</button>
+          <button role="menuitem" class="in-home" data-action="print-book"><svg class="ic"><use href="#i-print"/></svg>Print or save the design book (PDF)</button>
+          <button role="menuitem" class="in-home" data-action="add-room"><svg class="ic"><use href="#i-plus"/></svg>Add a room</button>
+          <button role="menuitem" class="in-home" data-action="load-sample"><svg class="ic"><use href="#i-spark"/></svg>Load sample design into this room</button>
+          <button role="menuitem" class="in-home" data-action="new-room"><svg class="ic"><use href="#i-reset"/></svg>Clear this room</button>
+          <hr class="in-home">
+          <p class="menu-label">All homes</p>
+          <button role="menuitem" data-action="new-home"><svg class="ic"><use href="#i-plus"/></svg>New home</button>
+          <button role="menuitem" data-action="import-json"><svg class="ic"><use href="#i-upload"/></svg>Import a home or backup</button>
+          <button role="menuitem" data-action="backup"><svg class="ic"><use href="#i-archive"/></svg>Back up all homes</button>
           <button role="menuitem" data-action="import-palette"><svg class="ic"><use href="#i-palette"/></svg>Import a color palette</button>
-          <hr>
-          <button role="menuitem" data-action="load-sample"><svg class="ic"><use href="#i-spark"/></svg>Load sample design into this room</button>
-          <button role="menuitem" data-action="add-room"><svg class="ic"><use href="#i-plus"/></svg>Add a room</button>
-          <button role="menuitem" data-action="print-book"><svg class="ic"><use href="#i-print"/></svg>Print or save the design book (PDF)</button>
-          <button role="menuitem" data-action="new-room"><svg class="ic"><use href="#i-reset"/></svg>Clear this room</button>
         </div>
       </div>
     </div>
@@ -125,7 +137,38 @@
     <button class="iconbtn sm" id="dismissBanner" aria-label="Dismiss notice"><svg class="ic"><use href="#i-x"/></svg></button>
   </div>
 
+  <div class="demo-banner tab-banner" id="tabBanner" hidden>
+    <span class="pill pill-warn">Two tabs</span>
+    <p id="tabBannerText">This home is also open in another tab. Edit it in one tab at a time, or the last save wins.</p>
+    <button class="btn btn-sm" id="tabBannerReload" hidden>Load latest</button>
+    <button class="iconbtn sm" id="tabBannerClose" aria-label="Dismiss notice"><svg class="ic"><use href="#i-x"/></svg></button>
+  </div>
+
   <main class="app" id="app" data-view="design">
+
+    <!-- HOMES VIEW -->
+    <section class="view view-homes" aria-label="Homes">
+      <div class="panel view-panel homes-bar">
+        <div class="view-head">
+          <div class="hero-copy">
+            <p class="eyebrow">Your projects</p>
+            <h1>Homes</h1>
+            <p>Each home keeps its own rooms, moodboard, budget, design book, and client details. Your color palettes are shared by every home.</p>
+          </div>
+          <div class="book-actions">
+            <button class="btn btn-primary" id="homesNew"><svg class="ic"><use href="#i-plus"/></svg>New home</button>
+            <button class="btn" id="homesImport"><svg class="ic"><use href="#i-upload"/></svg>Import</button>
+          </div>
+        </div>
+        <div class="homes-tools">
+          <label class="search homes-search"><svg class="ic"><use href="#i-search"/></svg><input type="search" id="homesSearch" placeholder="Search by home, client, or address" aria-label="Search homes"></label>
+          <div class="chips" id="homesStatus" role="group" aria-label="Filter by status"></div>
+          <label class="field homes-sort"><span>Sort</span><select id="homesSort"><option value="updated">Last edited</option><option value="name">Home name</option><option value="client">Client</option><option value="estimate">Estimate</option></select></label>
+        </div>
+      </div>
+      <div class="homes-grid" id="homesGrid" aria-live="polite"></div>
+      <p class="hint homes-storage" id="homesStorage"></p>
+    </section>
 
     <!-- DESIGN VIEW -->
     <section class="view view-design" aria-label="Design">
@@ -456,6 +499,7 @@
 
   <!-- Mobile tab bar -->
   <nav class="tabbar" aria-label="Sections">
+    <button data-view="homes"><svg class="ic"><use href="#i-homes"/></svg><span>Homes</span></button>
     <button data-view="design" aria-current="page"><svg class="ic"><use href="#i-layout"/></svg><span>Design</span></button>
     <button data-view="budget"><svg class="ic"><use href="#i-wallet"/></svg><span>Budget</span></button>
     <button data-view="book"><svg class="ic"><use href="#i-book"/></svg><span>Book</span></button>
@@ -565,6 +609,31 @@
     </form>
   </dialog>
 
+  <dialog class="modal modal-wide" id="dlgHome">
+    <form method="dialog">
+      <h3 id="homeDlgTitle">New home</h3>
+      <p class="muted" id="homeDlgNote">A home holds its own rooms, moodboard, budget, and design book.</p>
+      <div class="field home-start" id="homeStartRow"><span>Start from</span>
+        <div class="chips" id="homeStart" role="radiogroup">
+          <button type="button" class="chip is-on" data-start="blank" role="radio" aria-checked="true">Blank room</button>
+          <button type="button" class="chip" data-start="sample" role="radio" aria-checked="false">Sample design</button>
+          <button type="button" class="chip" data-start="copy" role="radio" aria-checked="false">Copy of a home</button>
+        </div>
+        <select id="homeCopyFrom" aria-label="Home to copy" hidden></select>
+      </div>
+      <div class="home-form">
+        <label class="field"><span>Home name</span><input type="text" id="homeName" maxlength="60" placeholder="Lakeside remodel" required></label>
+        <label class="field"><span>Client</span><input type="text" id="homeClient" maxlength="60" placeholder="Client name"></label>
+        <label class="field span2"><span>Address</span><input type="text" id="homeAddress" maxlength="120" placeholder="Street, city"></label>
+        <label class="field"><span>Contact</span><input type="text" id="homeContact" maxlength="80" placeholder="Phone or email"></label>
+        <label class="field"><span>Status</span><select id="homeStatus"></select></label>
+        <label class="field"><span>Whole-home target ($)</span><input type="number" id="homeTarget" min="0" step="100" inputmode="numeric" placeholder="Optional"></label>
+        <label class="field span2"><span>Notes</span><textarea id="homeNotes" rows="3" maxlength="1000" placeholder="Scope, timeline, decisions"></textarea></label>
+      </div>
+      <div class="modal-actions"><button class="btn" type="button" onclick="this.closest('dialog').close('cancel')">Cancel</button><button class="btn btn-primary" value="ok" id="homeSave">Create home</button></div>
+    </form>
+  </dialog>
+
   <dialog class="modal" id="dlgConfirm">
     <form method="dialog">
       <h3 id="confirmTitle">Are you sure?</h3>
@@ -576,18 +645,20 @@
   <input type="file" id="importFile" accept="application/json,.json" hidden>
   <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
-  <script src="js/util.js?v=20261130e"></script>
-  <script src="js/catalog.js?v=20261130e"></script>
-  <script src="js/assets.js?v=20261130e"></script>
-  <script src="js/store.js?v=20261130e"></script>
-  <script src="js/planner.js?v=20261130e"></script>
-  <script src="js/walls.js?v=20261130e"></script>
-  <script src="js/rooms.js?v=20261130e"></script>
-  <script src="js/palettes.js?v=20261130e"></script>
-  <script src="js/book.js?v=20261130e"></script>
-  <script src="js/moodboard.js?v=20261130e"></script>
-  <script src="js/budget.js?v=20261130e"></script>
-  <script src="js/dashboard.js?v=20261130e"></script>
-  <script src="js/app.js?v=20261130e"></script>
+  <script src="js/util.js?v=20261130f"></script>
+  <script src="js/catalog.js?v=20261130f"></script>
+  <script src="js/assets.js?v=20261130f"></script>
+  <script src="js/db.js?v=20261130f"></script>
+  <script src="js/store.js?v=20261130f"></script>
+  <script src="js/planner.js?v=20261130f"></script>
+  <script src="js/walls.js?v=20261130f"></script>
+  <script src="js/rooms.js?v=20261130f"></script>
+  <script src="js/palettes.js?v=20261130f"></script>
+  <script src="js/book.js?v=20261130f"></script>
+  <script src="js/moodboard.js?v=20261130f"></script>
+  <script src="js/budget.js?v=20261130f"></script>
+  <script src="js/dashboard.js?v=20261130f"></script>
+  <script src="js/homes.js?v=20261130f"></script>
+  <script src="js/app.js?v=20261130f"></script>
 </body>
 </html>

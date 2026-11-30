@@ -1,5 +1,5 @@
 /* RoomCraft AI: your own color palettes. Import from swatch files, images, pasted colors, share links, or a palette API.
-   Palettes belong to the project (every room can use them) and travel in the exported project file.
+   Palettes live in a library shared by every home, and travel in exported home files and backups.
    API keys stay in this browser only and are never written to the project file. */
 (function () {
   'use strict';
@@ -273,7 +273,7 @@
   };
 
   /* ---------- project storage ---------- */
-  function list() { var p = store.project; if (!Array.isArray(p.palettes)) p.palettes = []; return p.palettes; }
+  function list() { var l = store.library; if (!Array.isArray(l.palettes)) l.palettes = []; return l.palettes; }
   P.list = list;
   P.sanitize = function (arr) {
     if (!Array.isArray(arr)) return [];
@@ -283,10 +283,10 @@
       return o;
     }).filter(function (p) { return p.colors.length; });
   };
-  function save() { store.persist(); store.emit('palettes'); }
+  function save() { store.saveLibrary(); store.emit('palettes'); }
   P.nameFor = function (h) {
     h = U.normHex(h);
-    var pl = store.project ? list() : [];
+    var pl = store.library ? list() : [];
     for (var i = 0; i < pl.length; i++) for (var j = 0; j < pl[i].colors.length; j++) if (pl[i].colors[j].hex === h) return pl[i].colors[j].name;
     return null;
   };
@@ -453,7 +453,7 @@
       var act = a.getAttribute('data-pact');
       if (act === 'mood') { addToMood(p.colors); U.toast(p.name + ' added to the moodboard'); }
       if (act === 'refresh') refresh(p);
-      if (act === 'del') U.confirm('Remove ' + p.name + '?', 'Rooms that already use these colors keep them. The palette is removed from every room in this project.', 'Remove palette').then(function (ok) {
+      if (act === 'del') U.confirm('Remove ' + p.name + '?', 'Rooms that already use these colors keep them. The palette is removed from every home.', 'Remove palette').then(function (ok) {
         if (!ok) return;
         var l = list(), i = l.indexOf(p); if (i > -1) l.splice(i, 1); keySave(p.id, null); save(); U.toast(p.name + ' removed');
       });

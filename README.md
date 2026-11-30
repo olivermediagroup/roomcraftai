@@ -2,7 +2,7 @@
 
 A browser-based interior design studio. Plan a room to scale, drag in furniture, set wall and floor finishes, collect inspiration on a moodboard, and track the budget as you go.
 
-Built with plain HTML, CSS, and vanilla JavaScript. No backend, no build step, no frameworks, no paid APIs, and no external services. Your work saves automatically in the browser (localStorage).
+Built with plain HTML, CSS, and vanilla JavaScript. No backend, no build step, no frameworks, no paid APIs, and no external services. Your work saves automatically in the browser (IndexedDB), one record per home, with photos stored as files.
 
 > All furniture, prices, paint colors, materials, and inspiration images are **demo assets** drawn in code for illustration. They are labeled "Demo" throughout the app and do not represent real products or brands.
 
@@ -33,12 +33,15 @@ To test on a phone, run the server, connect the phone to the same Wi-Fi, and ope
 - Optional, for a local server: Python 3 (already on macOS) or Node.js 18 or newer.
 - Nothing to install, build, or compile.
 
-## Reset or back up your data
+## Homes, backups, and resetting
 
-- Your design saves in the browser under the localStorage key `roomcraft.project.v1`.
-- To start over, use Project > Start a blank room, or Project > Load sample design.
-- To wipe everything, open the browser console on the page and run `localStorage.removeItem('roomcraft.project.v1')`, then reload.
-- Use Project > Export project file (JSON) to back up a design or move it to another browser, and Project > Import project file to load it.
+- The app opens on **Homes**. Each home has client details (client, address, contact, status, whole-home target, notes) plus its own rooms, moodboard, budget, and design book. Palettes are a library shared by every home.
+- Each home has its own link (`#h/<home id>/<view>`), so two homes can be open in two tabs. If the same home is open twice, both tabs show a notice, and a tab that falls behind offers Load latest.
+- New home: start blank, from the sample design, or as a copy of another home. Homes can be duplicated, archived, exported, and deleted from their card.
+- Project > Export this home saves one home as a file, photos included. Import adds it as a new home (older project files work too). Project > Back up all homes saves everything; restoring a backup adds only the homes you do not already have.
+- Data lives in the browser's IndexedDB database `roomcraft` (stores `homes`, `meta`, `media`). The first time the new version runs it moves the old single project (localStorage `roomcraft.project.v1`) into the first home and keeps a copy under `roomcraft.project.v1.backup`.
+- To wipe everything, delete the `roomcraft` database in the browser's developer tools (Application > IndexedDB), then reload.
+- In a private window that blocks storage, the app still works but shows Not saved. Export before closing.
 
 ## Features
 
@@ -158,7 +161,9 @@ css/styles.css      Design system, layout, responsive rules, print styles
 js/util.js          Helpers: DOM, money, color math, toasts, confirm dialog
 js/catalog.js       Demo furniture catalog and top-down vector art, paints, floors, styles
 js/assets.js        Demo material swatches, inspiration illustrations, sample project
-js/store.js         Project with rooms, localStorage persistence, undo and redo, import and export
+js/db.js            Storage adapter (IndexedDB, with an in-memory fallback). A server backend only has to replace this file
+js/store.js         Homes and rooms, saving, migration, undo and redo, home files and backups
+js/homes.js         Homes screen, new home and home details dialog, two-tab notice
 js/planner.js       SVG planner: rendering, drag and drop, rotate, guides, PNG export
 js/walls.js         Wall elevations: drawing, wall pieces, height and gap guides
 js/rooms.js         Room switcher and the add room dialog
@@ -176,7 +181,7 @@ Scripts are plain (non-module) files loaded in order, which is why the app works
 
 ## Notes and limits
 
-- **Storage.** Everything is stored in this browser only. Uploaded images are resized to 1400px JPEGs to stay within the roughly 5 MB localStorage limit. Use Project > Export project file to back up or move a design to another browser.
+- **Storage.** Everything is stored in this browser only. Uploaded images are resized to 1400px JPEGs and saved as files, so storage is limited by free disk space rather than the old 5 MB cap. Use Project > Back up all homes to keep a copy or move to another browser.
 - **Units.** Imperial (feet and inches). The plan stores positions in inches.
 - **Budget math.** Paint assumes 2 coats, 350 sq ft per gallon, and a 15 percent deduction for doors and windows. Tax applies to furniture and paint. All prices are editable.
 - **Browser support.** Current Chrome, Edge, Safari (macOS and iOS), and Firefox.

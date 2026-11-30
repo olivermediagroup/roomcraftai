@@ -228,6 +228,7 @@
     if (!src) return '';
     if (src.indexOf('demo:mat:') === 0) return materialUri(src.slice(9));
     if (src.indexOf('demo:insp:') === 0) return inspirationUri(src.slice(10));
+    if (src.indexOf('idb:') === 0) return RC.db ? RC.db.mediaUrl(src.slice(4)) : '';
     return src;
   }
 

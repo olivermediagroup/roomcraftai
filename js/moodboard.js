@@ -74,26 +74,23 @@
     board.innerHTML = empty + list.map(cardHtml).join('') + slots(f);
   };
 
-  /* Downscale uploads so they fit comfortably in browser storage */
+  /* Downscale uploads, then keep each photo as a file in the browser database (not as text inside the home) */
   function readImage(file) {
     return new Promise(function (resolve, reject) {
       if (!/^image\//.test(file.type)) return reject(new Error('Not an image'));
-      var fr = new FileReader();
-      fr.onerror = function () { reject(fr.error); };
-      fr.onload = function () {
-        if (file.type === 'image/svg+xml' || file.type === 'image/gif') return resolve(fr.result);
-        var img = new Image();
-        img.onload = function () {
-          var max = 1400, k = Math.min(1, max / Math.max(img.width, img.height));
-          var cv = document.createElement('canvas');
-          cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
-          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-          resolve(cv.toDataURL('image/jpeg', 0.84));
-        };
-        img.onerror = function () { reject(new Error('Unsupported image')); };
-        img.src = fr.result;
+      if (file.type === 'image/svg+xml' || file.type === 'image/gif') return resolve(file);
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var max = 1400, k = Math.min(1, max / Math.max(img.width, img.height));
+        var cv = document.createElement('canvas');
+        cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        if (cv.toBlob) cv.toBlob(function (b) { b ? resolve(b) : reject(new Error('Unsupported image')); }, 'image/jpeg', 0.84);
+        else resolve(RC.db.dataUrlToBlob(cv.toDataURL('image/jpeg', 0.84)));
       };
-      fr.readAsDataURL(file);
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Unsupported image')); };
+      img.src = url;
     });
   }
 
@@ -101,8 +98,8 @@
     files = Array.prototype.slice.call(files || []).filter(function (f) { return /^image\//.test(f.type); });
     if (!files.length) { U.toast('Choose image files (JPG, PNG, WebP)', 'warn'); return; }
     Promise.all(files.map(function (f) {
-      return readImage(f).then(function (src) {
-        return { kind: 'image', src: src, title: f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').slice(0, 60), tag: 'Inspiration' };
+      return readImage(f).then(function (blob) { return RC.db.putMedia(blob); }).then(function (id) {
+        return { kind: 'image', src: 'idb:' + id, title: f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').slice(0, 60), tag: 'Inspiration' };
       }).catch(function () { return null; });
     })).then(function (cards) {
       cards = cards.filter(Boolean);

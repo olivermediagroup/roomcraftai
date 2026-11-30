@@ -11,12 +11,14 @@
     var main = document.getElementById('app');
     if (v === 'summary' && !window.matchMedia('(max-width: 760px)').matches) v = 'design';
     if (v === 'mood') v = 'book'; /* the moodboard now lives in the design book */
+    if (['homes', 'design', 'budget', 'book', 'summary'].indexOf(v) < 0) v = 'design';
     main.setAttribute('data-view', v);
+    document.body.setAttribute('data-view', v);
+    app.writeHash(v);
     U.$$('[data-view]').forEach(function (b) {
       if (b === main) return;
       if (b.getAttribute('data-view') === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
-    try { sessionStorage.setItem('roomcraft.view', v); } catch (e) { /* ignore */ }
     /* replay the entrance animation for the view that just opened */
     var target = v === 'summary' ? U.$('.dashboard') : U.$('.view-' + v);
     U.$$('.is-entering').forEach(function (el) { el.classList.toggle('is-entering', false); });
@@ -25,9 +27,29 @@
     app._enterT = setTimeout(function () { if (target) target.classList.toggle('is-entering', false); }, 1400);
     if (v === 'design') requestAnimationFrame(function () { RC.planner.render(); RC.walls.render(); });
     if (v === 'book') RC.book.render();
+    if (v === 'homes') { RC.homes.render(); document.title = 'Homes | RoomCraft'; }
+    else if (store.state) document.title = (store.state.room.name || 'Room') + ', ' + store.project.info.name + ' | RoomCraft';
     requestAnimationFrame(app.moveNavIndicator);
     window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
   };
+
+  /* links: #homes, or #h/<home id>/<view>, so each tab can hold a different home */
+  app.writeHash = function (v) {
+    var h = v === 'homes' || !store.project ? '#homes' : '#h/' + store.project.id + '/' + v;
+    if (location.hash !== h) try { history.replaceState(null, '', h); } catch (e) { /* file:// in some browsers */ }
+  };
+  app.readHash = function () {
+    var m = /^#h\/([A-Za-z0-9_]+)(?:\/([a-z]+))?/.exec(location.hash || '');
+    if (m) return { home: m[1], view: m[2] || 'design' };
+    return { home: null, view: 'homes' };
+  };
+  function route() {
+    var r = app.readHash();
+    if (!r.home) { if (app.view() !== 'homes') app.setView('homes'); return; }
+    if (store.project && r.home === store.project.id) { if (app.view() !== r.view) app.setView(r.view); return; }
+    RC.homes.open(r.home, r.view);
+  }
+  app.view = function () { return document.getElementById('app').getAttribute('data-view'); };
 
   /* sliding pill behind the active nav item */
   app.moveNavIndicator = function () {
@@ -66,7 +88,7 @@
     var st2 = C.styleById[r.style];
     document.getElementById('stageStyle').textContent = st2 ? st2.name : 'Custom style';
     document.getElementById('stageMeta').textContent = U.ft(r.width) + ' by ' + U.ft(r.length) + ', ' + Math.round(area) + ' square feet, ' + U.ft(r.height) + ' ceiling';
-    document.title = (r.name || 'Room') + ' | RoomCraft';
+    if (app.view() !== 'homes') document.title = (r.name || 'Room') + ', ' + store.project.info.name + ' | RoomCraft';
   }
   function setVal(id, v) { var el = document.getElementById(id); if (document.activeElement !== el) el.value = v; }
 
@@ -167,7 +189,14 @@
 
   /* ---------- init ---------- */
   app.init = function () {
-    store.load();
+    var first = app.readHash();
+    store.boot(first.home).then(function () { start(first); }).catch(function (err) {
+      document.body.classList.add('is-ready');
+      U.toast('RoomCraft could not open its saved data in this browser', 'warn');
+      if (window.console) console.error(err);
+    });
+  };
+  function start(first) {
     store.updateHistoryButtons();
 
     RC.planner.init();
@@ -178,14 +207,17 @@
     RC.budget.init();
     RC.mood.init();
     RC.dashboard.init();
+    RC.homes.init();
 
     renderCatalogFilters(); renderCatalog(); renderAll('init');
     store.subscribe(function (s, reason) { renderAll(reason); });
     setTool(store.state.ui.tool || 'furnish');
 
-    var startView = 'design';
-    try { startView = sessionStorage.getItem('roomcraft.view') || 'design'; } catch (e) { /* ignore */ }
+    /* a link to a home that is no longer here falls back to the Homes screen */
+    var startView = first.home && first.home !== store.project.id ? 'homes' : first.view;
     app.setView(startView);
+    window.addEventListener('hashchange', route);
+    setTimeout(function () { store.cleanMedia(); }, 4000);
 
     /* nav */
     U.$$('.navbtn, .tabbar button').forEach(function (b) { b.addEventListener('click', function () { app.setView(b.getAttribute('data-view')); }); });
@@ -279,7 +311,7 @@
     document.getElementById('btnUndo').addEventListener('click', function () { store.undo(); });
     document.getElementById('btnRedo').addEventListener('click', function () { store.redo(); });
     document.addEventListener('keydown', function (e) {
-      if (U.isTyping(e) || !(e.metaKey || e.ctrlKey)) return;
+      if (U.isTyping(e) || !(e.metaKey || e.ctrlKey) || app.view() === 'homes') return;
       var k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); store.undo(); }
       else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); store.redo(); }
@@ -298,7 +330,9 @@
       closeMenu();
       var a = b.getAttribute('data-action');
       if (a === 'export-png') { app.setView('design'); setTimeout(RC.planner.exportPng, 60); }
-      if (a === 'export-json') { U.download(U.slug(store.project.book.title || store.state.room.name) + '.roomcraft.json', store.exportJson(), 'application/json'); U.toast('Project file downloaded'); }
+      if (a === 'export-home') RC.homes.exportHome(store.project.id);
+      if (a === 'backup') RC.homes.backup();
+      if (a === 'new-home') RC.homes.openNew();
       if (a === 'import-json') document.getElementById('importFile').click();
       if (a === 'add-room') RC.rooms.openAdd();
       if (a === 'import-palette') { app.setView('design'); RC.palettes.open(); }
@@ -309,10 +343,7 @@
     document.getElementById('importFile').addEventListener('change', function (e) {
       var f = e.target.files[0]; if (!f) return;
       var fr = new FileReader();
-      fr.onload = function () {
-        try { store.importJson(fr.result); U.toast('Project imported'); }
-        catch (err) { U.toast('That file is not a RoomCraft project', 'warn'); }
-      };
+      fr.onload = function () { RC.homes.importText(fr.result); };
       fr.readAsText(f); e.target.value = '';
     });
 
@@ -333,7 +364,7 @@
       var main = document.getElementById('app');
       if (main.getAttribute('data-view') === 'summary' && !window.matchMedia('(max-width: 760px)').matches) app.setView('design');
     }, 200));
-  };
+  }
 
   document.addEventListener('DOMContentLoaded', app.init);
 })();

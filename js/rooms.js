@@ -17,7 +17,8 @@
   R.render = function () {
     var s = store.state, rooms = store.rooms();
     document.getElementById('roomBtnName').textContent = s.room.name || 'Untitled room';
-    document.getElementById('roomBtnCount').textContent = rooms.length > 1 ? rooms.length + ' rooms' : '1 room';
+    document.getElementById('roomBtnCount').textContent = store.project.info.name;
+    document.getElementById('roomMenuHome').textContent = store.project.info.name;
     var grand = 0;
     document.getElementById('roomList').innerHTML = rooms.map(function (r, i) {
       var t = RC.budget.compute(r).total; grand += t;
@@ -70,7 +71,7 @@
     if (st) { d.items = st.items; d.walls = st.walls; d.colors = st.colors; d.budget.target = st.target; d.room.style = null; }
     store.addRoom(d);
     RC.app.setView('design');
-    U.toast(d.room.name + ' added to your design book' + (st ? ' with a starter layout' : ''));
+    U.toast(d.room.name + ' added to ' + store.project.info.name + (st ? ' with a starter layout' : ''));
   }
 
   R.init = function () {
@@ -94,11 +95,14 @@
       if (act === 'del') {
         closeMenu();
         var nm = store.state.room.name || 'this room';
-        U.confirm('Delete ' + nm + '?', 'This removes the room, its furniture, wall pieces, moodboard, and budget from your design book. Export a project file first if you might want it back.', 'Delete room').then(function (ok) {
+        U.confirm('Delete ' + nm + '?', 'This removes the room, its furniture, wall pieces, moodboard, and budget from this home. Export the home first if you might want it back.', 'Delete room').then(function (ok) {
           if (ok && store.deleteRoom(store.state.id)) U.toast(nm + ' deleted');
         });
       }
       if (act === 'book') { closeMenu(); RC.app.setView('book'); }
+      if (act === 'home-details') { closeMenu(); RC.homes.openDetails(); }
+      if (act === 'homes') { closeMenu(); RC.app.setView('homes'); }
+      if (act === 'new-home') { closeMenu(); RC.homes.openNew(); }
     });
     document.getElementById('newRoomPresets').addEventListener('click', function (e) {
       var b = e.target.closest('[data-np]'); if (!b) return;

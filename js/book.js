@@ -108,7 +108,7 @@
 
   B.render = function () {
     var host = document.getElementById('bookPages'); if (!host) return;
-    var p = store.project, rooms = p.rooms, bk = p.book, grand = 0, sums = rooms.map(function (s) { var r = RC.budget.compute(s); grand += r.total; return r; });
+    var p = store.project, rooms = p.rooms, bk = Object.assign({ client: p.info.client, address: p.info.address }, p.book), grand = 0, sums = rooms.map(function (s) { var r = RC.budget.compute(s); grand += r.total; return r; });
     ['bookTitle', 'bookClient', 'bookDesigner'].forEach(function (id) {
       var el = document.getElementById(id), key = { bookTitle: 'title', bookClient: 'client', bookDesigner: 'designer' }[id];
       if (document.activeElement !== el) el.value = bk[key] || '';
@@ -117,6 +117,7 @@
     var cover = '<article class="book-page cover-page"><img class="cover-logo" src="assets/logo.png" alt="RoomCraft Interior Design Studio">' +
       '<p class="eyebrow">Design book</p><h1>' + U.esc(bk.title || 'Home Design Book') + '</h1>' +
       (bk.client ? '<p class="cover-client">Prepared for ' + U.esc(bk.client) + '</p>' : '') +
+      (bk.address ? '<p class="cover-address">' + U.esc(bk.address) + '</p>' : '') +
       '<p class="cover-meta">' + U.esc(bk.designer || '') + (bk.designer ? '  |  ' : '') + date + '</p>' +
       '<ol class="cover-rooms">' + rooms.map(function (s, i) { return '<li><span>' + U.esc(s.room.name || 'Untitled room') + '</span><em>' + U.money(sums[i].total) + '</em></li>'; }).join('') + '</ol>' +
       '<div class="cover-total"><span>Whole-home estimate</span><strong>' + U.money(grand) + '</strong><small>' + rooms.length + (rooms.length === 1 ? ' room' : ' rooms') + '</small></div>' +
