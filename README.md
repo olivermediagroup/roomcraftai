@@ -33,6 +33,19 @@ To test on a phone, run the server, connect the phone to the same Wi-Fi, and ope
 - Optional, for a local server: Python 3 (already on macOS) or Node.js 18 or newer.
 - Nothing to install, build, or compile.
 
+## Accounts and sync (your own server)
+
+RoomCraft includes a small PHP API in `api/` that runs on the same xCloud site. When the app is opened from its web address, a **Sign in** button appears in the top bar.
+
+- **First account.** The first person to sign in creates the studio owner account. This needs the one-time setup code stored in the site's `.env` file (`RC_SETUP_CODE`). After that, the code does nothing.
+- **Designers.** The owner opens **Team and invites** from the account menu, enters a designer's email, and copies the invite link. Email is not set up yet, so the link is shown on screen to send yourself. Links work once and expire after 7 days.
+- **Forgot password.** The owner creates a sign-in link for that person from Team and invites. Self-serve reset by email comes when an email sender is added.
+- **Sync.** Homes, catalogs, palettes, and photos save to the account and stay in the browser as an offline copy. Changes made offline sync when the connection returns. If the same home is changed in two places, the later save is kept as a separate "(conflict copy)" home, so nothing is lost.
+- **Sign out** removes the browser's copy. The account keeps everything.
+- **Security.** Passwords are hashed, sessions are random tokens stored only as keyed hashes, cookies are HttpOnly and SameSite, sign-in and link attempts are rate limited, and every home, library, and photo request is checked against the signed-in designer's studio on the server.
+
+Server settings live in the site's `.env` (never in this repo): `RC_DB_HOST`, `RC_DB_NAME`, `RC_DB_USER`, `RC_DB_PASS`, `RC_APP_KEY` (64 random hex characters), `RC_SETUP_CODE`, and optionally `RC_PUBLIC_URL` once the app has its own domain. Opened from a file or a plain static server, the app runs on its own without sign-in, as before.
+
 ## Homes, backups, and resetting
 
 - The app opens on **Homes**. Each home has client details (client, address, contact, status, whole-home target, notes) plus its own rooms, moodboard, budget, and design book. Palettes are a library shared by every home.
@@ -170,10 +183,13 @@ css/styles.css      Design system, layout, responsive rules, print styles
 js/util.js          Helpers: DOM, money, color math, toasts, confirm dialog
 js/catalog.js       Demo furniture catalog and top-down vector art, paints, floors, styles
 js/assets.js        Demo material swatches, inspiration illustrations, sample project
-js/db.js            Storage adapter (IndexedDB, with an in-memory fallback). A server backend only has to replace this file
+js/db.js            Storage adapter (IndexedDB, with an in-memory fallback). js/cloud.js syncs every write here to your account
 js/store.js         Homes and rooms, saving, migration, undo and redo, home files and backups
 js/homes.js         Homes screen, new home and home details dialog, two-tab notice
 js/catalogs.js      Your catalogs: spreadsheet import (CSV, Excel), add a piece, photos, markup
+js/cloud.js         Sign in, team invites, and sync with your account on the server
+api/index.php       Server API: accounts, sign-in links, homes, library, photos (PHP 8, MySQL)
+api/core.php        Server config, database tables, sessions, rate limits
 js/planner.js       SVG planner: rendering, drag and drop, rotate, guides, PNG export
 js/walls.js         Wall elevations: drawing, wall pieces, height and gap guides
 js/rooms.js         Room switcher and the add room dialog

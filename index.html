@@ -19,10 +19,10 @@
   <meta name="twitter:title" content="RoomCraft | Design Smarter. Live Better.">
   <meta name="twitter:description" content="Plan rooms to scale, furnish them, try finishes, collect inspiration, and track your budget.">
   <meta name="twitter:image" content="https://roomcraftai.1wp.site/assets/og-image.jpg">
-  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261130g">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261130g">
+  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261130h">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261130h">
   <style>.brand-logo{height:48px;width:auto;display:block}</style>
-  <link rel="stylesheet" href="css/styles.css?v=20261130g">
+  <link rel="stylesheet" href="css/styles.css?v=20261130h">
 </head>
 <body>
   <!-- Icon sprite -->
@@ -69,6 +69,11 @@
       <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
       <symbol id="i-homes" viewBox="0 0 24 24"><path d="M2.5 11.5L8 7l5.5 4.5V20h-11z"/><path d="M11 9l5-4 5.5 4.5V20H13.5"/><path d="M6.5 20v-4h3v4"/></symbol>
       <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"/></symbol>
+      <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></symbol>
+      <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></symbol>
+      <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.2 3.4-5 6.5-5s5.5 1.8 6.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.3 0 4 1.3 4.6 3.5"/></symbol>
+      <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/></symbol>
       <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
       <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></symbol>
     </defs>
@@ -76,7 +81,7 @@
 
   <header class="topbar">
     <a class="brand" href="#" aria-label="RoomCraft Interior Design Studio home">
-      <img class="brand-logo" src="assets/logo.png?v=20261130g" width="542" height="168" alt="RoomCraft Interior Design Studio">
+      <img class="brand-logo" src="assets/logo.png?v=20261130h" width="542" height="168" alt="RoomCraft Interior Design Studio">
     </a>
 
     <nav class="mainnav" aria-label="Primary">
@@ -127,6 +132,18 @@
           <button role="menuitem" data-action="import-json"><svg class="ic"><use href="#i-upload"/></svg>Import a home or backup</button>
           <button role="menuitem" data-action="backup"><svg class="ic"><use href="#i-archive"/></svg>Back up all homes</button>
           <button role="menuitem" data-action="import-palette"><svg class="ic"><use href="#i-palette"/></svg>Import a color palette</button>
+        </div>
+      </div>
+      <div class="menu-wrap acct-wrap">
+        <button class="btn btn-ghost acct-btn" id="btnAccount" aria-haspopup="true" aria-expanded="false" hidden><svg class="ic"><use href="#i-user"/></svg><span id="accountLabel">Sign in</span></button>
+        <div class="menu acct-menu" id="accountMenu" role="menu" hidden>
+          <div class="acct-who"><strong id="acctName"></strong><small id="acctEmail"></small><small id="acctStudio"></small></div>
+          <hr>
+          <button role="menuitem" data-acct="sync"><svg class="ic"><use href="#i-sync"/></svg>Sync now</button>
+          <button role="menuitem" data-acct="team" class="owner-only"><svg class="ic"><use href="#i-team"/></svg>Team and invites</button>
+          <button role="menuitem" data-acct="password"><svg class="ic"><use href="#i-key"/></svg>Change password</button>
+          <hr>
+          <button role="menuitem" data-acct="signout"><svg class="ic"><use href="#i-logout"/></svg>Sign out</button>
         </div>
       </div>
     </div>
@@ -720,6 +737,55 @@
     </form>
   </dialog>
 
+  <dialog class="modal auth-modal" id="dlgAuth">
+    <form id="authForm" novalidate>
+      <h3 id="authTitle">Sign in</h3>
+      <p class="muted" id="authNote"></p>
+      <p class="auth-fixed" id="authFixed" hidden></p>
+      <label class="field" id="authNameRow"><span>Your name</span><input type="text" id="authName" maxlength="120" autocomplete="name"></label>
+      <label class="field" id="authStudioRow"><span>Studio name</span><input type="text" id="authStudio" maxlength="120" placeholder="RoomCraft Interior Design Studio" autocomplete="organization"></label>
+      <label class="field" id="authEmailRow"><span>Email</span><input type="email" id="authEmail" maxlength="190" autocomplete="username" inputmode="email"></label>
+      <label class="field"><span>Password</span><input type="password" id="authPass" maxlength="200" autocomplete="current-password"></label>
+      <p class="hint" id="authPassHint" hidden>At least 10 characters.</p>
+      <label class="field" id="authCodeRow"><span>Setup code</span><input type="text" id="authCode" maxlength="200" autocomplete="off" spellcheck="false"></label>
+      <p class="auth-err" id="authErr" role="alert" hidden></p>
+      <div class="auth-links"><button class="linkbtn" type="button" id="authForgot">Forgot password?</button><button class="linkbtn" type="button" id="authSwitch" hidden></button></div>
+      <div class="modal-actions"><button class="btn" type="button" onclick="this.closest('dialog').close('cancel')">Cancel</button><button class="btn btn-primary" type="submit" id="authSubmit">Sign in</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal modal-wide" id="dlgTeam">
+    <div class="team-wrap">
+      <h3>Team and invites</h3>
+      <p class="muted">Everyone on your team sees and edits the same homes, catalogs, and palettes.</p>
+      <div id="teamList"></div>
+      <form class="team-invite" id="teamForm">
+        <h4>Invite a designer</h4>
+        <div class="team-invite-row">
+          <label class="field"><span>Name</span><input type="text" id="teamName" maxlength="120" placeholder="Optional"></label>
+          <label class="field"><span>Email</span><input type="email" id="teamEmail" maxlength="190" required></label>
+          <button class="btn btn-primary" type="submit">Create invite link</button>
+        </div>
+      </form>
+      <div class="team-link" id="teamLinkBox" hidden>
+        <p id="teamLinkWhat"></p>
+        <div class="team-link-row"><input type="text" id="teamLink" readonly aria-label="Link"><button class="btn" type="button" id="teamCopy"><svg class="ic"><use href="#i-copy"/></svg>Copy</button></div>
+      </div>
+      <div class="modal-actions"><button class="btn" type="button" onclick="this.closest('dialog').close()">Done</button></div>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="dlgPassword">
+    <form id="pwForm">
+      <h3>Change password</h3>
+      <label class="field"><span>Current password</span><input type="password" id="pwCurrent" autocomplete="current-password" required></label>
+      <label class="field"><span>New password</span><input type="password" id="pwNew" autocomplete="new-password" minlength="10" required></label>
+      <p class="hint">At least 10 characters. Your other devices will be signed out.</p>
+      <p class="auth-err" id="pwErr" role="alert" hidden></p>
+      <div class="modal-actions"><button class="btn" type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="btn btn-primary" type="submit">Save password</button></div>
+    </form>
+  </dialog>
+
   <dialog class="modal" id="dlgConfirm">
     <form method="dialog">
       <h3 id="confirmTitle">Are you sure?</h3>
@@ -731,21 +797,22 @@
   <input type="file" id="importFile" accept="application/json,.json" hidden>
   <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
-  <script src="js/util.js?v=20261130g"></script>
-  <script src="js/catalog.js?v=20261130g"></script>
-  <script src="js/assets.js?v=20261130g"></script>
-  <script src="js/db.js?v=20261130g"></script>
-  <script src="js/store.js?v=20261130g"></script>
-  <script src="js/planner.js?v=20261130g"></script>
-  <script src="js/walls.js?v=20261130g"></script>
-  <script src="js/rooms.js?v=20261130g"></script>
-  <script src="js/palettes.js?v=20261130g"></script>
-  <script src="js/book.js?v=20261130g"></script>
-  <script src="js/moodboard.js?v=20261130g"></script>
-  <script src="js/budget.js?v=20261130g"></script>
-  <script src="js/dashboard.js?v=20261130g"></script>
-  <script src="js/homes.js?v=20261130g"></script>
-  <script src="js/catalogs.js?v=20261130g"></script>
-  <script src="js/app.js?v=20261130g"></script>
+  <script src="js/util.js?v=20261130h"></script>
+  <script src="js/catalog.js?v=20261130h"></script>
+  <script src="js/assets.js?v=20261130h"></script>
+  <script src="js/db.js?v=20261130h"></script>
+  <script src="js/store.js?v=20261130h"></script>
+  <script src="js/planner.js?v=20261130h"></script>
+  <script src="js/walls.js?v=20261130h"></script>
+  <script src="js/rooms.js?v=20261130h"></script>
+  <script src="js/palettes.js?v=20261130h"></script>
+  <script src="js/book.js?v=20261130h"></script>
+  <script src="js/moodboard.js?v=20261130h"></script>
+  <script src="js/budget.js?v=20261130h"></script>
+  <script src="js/dashboard.js?v=20261130h"></script>
+  <script src="js/homes.js?v=20261130h"></script>
+  <script src="js/catalogs.js?v=20261130h"></script>
+  <script src="js/cloud.js?v=20261130h"></script>
+  <script src="js/app.js?v=20261130h"></script>
 </body>
 </html>

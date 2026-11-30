@@ -1,0 +1,333 @@
+<?php
+/* RoomCraft AI server API. One entry point: api/?r=<route>
+   Every home, library and photo request is scoped to the signed-in designer's studio. */
+declare(strict_types=1);
+define('RC_API', 1);
+require __DIR__ . '/core.php';
+
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+header('Cache-Control: no-store');
+header('X-Frame-Options: DENY');
+
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$route = trim((string)($_GET['r'] ?? ''), '/');
+
+/* cross-site forms cannot set custom headers, so every change must carry this one */
+if ($method !== 'GET' && $method !== 'HEAD' && ($_SERVER['HTTP_X_RC'] ?? '') !== '1') rc_fail(403, 'bad_origin', 'Request refused.');
+
+try {
+  switch ("$method $route") {
+    case 'GET health': route_health(); break;
+    case 'POST setup': route_setup(); break;
+    case 'POST login': route_login(); break;
+    case 'POST logout': rc_end_session(); rc_json(['ok' => true]); break;
+    case 'GET me': route_me(); break;
+    case 'POST password': route_password(); break;
+    case 'GET team': route_team(); break;
+    case 'POST invite': route_invite(); break;
+    case 'POST invite/revoke': route_invite_revoke(); break;
+    case 'POST team/reset-link': route_reset_link(); break;
+    case 'POST team/remove': route_team_remove(); break;
+    case 'GET join': route_join_info(); break;
+    case 'POST join': route_join(); break;
+    case 'GET sync': route_sync(); break;
+    case 'PUT home': route_home_put(); break;
+    case 'DELETE home': route_home_delete(); break;
+    case 'PUT library': route_library_put(); break;
+    case 'POST media/missing': route_media_missing(); break;
+    case 'PUT media': route_media_put(); break;
+    case 'GET media': route_media_get(); break;
+    default: rc_fail(404, 'not_found', 'Unknown request.');
+  }
+} catch (Throwable $e) {
+  error_log('RoomCraft API: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+  rc_fail(500, 'server_error', 'Something went wrong on the server.');
+}
+
+/* ---------- accounts ---------- */
+function route_health(): void {
+  $users = (int)rc_q('SELECT COUNT(*) FROM rc_users')->fetchColumn();
+  rc_key();
+  rc_json(['ok' => true, 'needs_setup' => $users === 0, 'mail' => false]);
+}
+
+/* the very first account: only while the server has no users, and only with the setup code from .env */
+function route_setup(): void {
+  $b = rc_body();
+  rc_guard([['setup:' . rc_ip(), 10, 900]]);
+  $code = rc_cfg('RC_SETUP_CODE');
+  if ((int)rc_q('SELECT COUNT(*) FROM rc_users')->fetchColumn() > 0) rc_fail(409, 'already_setup', 'This server already has an owner. Sign in instead.');
+  if ($code === '' || !hash_equals($code, rc_str($b['code'] ?? '', 200))) { rc_strike('setup:' . rc_ip()); rc_fail(403, 'bad_code', 'That setup code is not right.'); }
+  $email = strtolower(rc_str($b['email'] ?? '', 190));
+  $name = rc_str($b['name'] ?? '', 120);
+  $studio = rc_str($b['studio'] ?? '', 120) ?: 'My studio';
+  $pass = (string)($b['password'] ?? '');
+  if (!rc_valid_email($email)) rc_fail(400, 'bad_email', 'Enter a valid email address.');
+  if ($name === '') rc_fail(400, 'bad_name', 'Enter your name.');
+  rc_check_password($pass);
+  $db = rc_db(); $db->beginTransaction();
+  rc_q('INSERT INTO rc_studios (name, seq, created) VALUES (?, 0, ?)', [$studio, time()]);
+  $sid = (int)$db->lastInsertId();
+  rc_q('INSERT INTO rc_users (studio_id, email, name, pass, role, created) VALUES (?, ?, ?, ?, ?, ?)', [$sid, $email, $name, password_hash($pass, PASSWORD_DEFAULT), 'owner', time()]);
+  $uid = (int)$db->lastInsertId();
+  $db->commit();
+  rc_clear('setup:' . rc_ip());
+  rc_start_session(['id' => $uid]);
+  route_me_for($uid);
+}
+
+function route_login(): void {
+  $b = rc_body();
+  $email = strtolower(rc_str($b['email'] ?? '', 190));
+  $pass = (string)($b['password'] ?? '');
+  $ipKey = 'login-ip:' . rc_ip(); $emKey = 'login-em:' . $email;
+  rc_guard([[$ipKey, 30, 900], [$emKey, 6, 900]]);
+  $u = $email !== '' ? rc_one('SELECT * FROM rc_users WHERE email = ?', [$email]) : null;
+  /* same work and same answer whether or not the email exists */
+  $ok = password_verify($pass, $u ? $u['pass'] : '$2y$10$.6XeHc2iqmG9dQ/nwWQ1UeXtj5RBDhPaLSOG3/k4E3.XNw7pYwfPy');
+  if (!$u || !$ok || !(int)$u['active']) {
+    rc_strike($ipKey); rc_strike($emKey);
+    rc_fail(401, 'bad_login', 'That email and password do not match.');
+  }
+  if (password_needs_rehash($u['pass'], PASSWORD_DEFAULT)) rc_q('UPDATE rc_users SET pass = ? WHERE id = ?', [password_hash($pass, PASSWORD_DEFAULT), $u['id']]);
+  rc_clear($emKey);
+  rc_start_session($u);
+  route_me_for((int)$u['id']);
+}
+
+function route_me(): void { $u = rc_user(); if (!$u) rc_json(['user' => null]); route_me_for($u['id']); }
+function route_me_for(int $uid): void {
+  $u = rc_one('SELECT u.*, s.name AS studio_name FROM rc_users u JOIN rc_studios s ON s.id = u.studio_id WHERE u.id = ?', [$uid]);
+  rc_json(['user' => rc_public_user($u), 'studio' => ['id' => (int)$u['studio_id'], 'name' => $u['studio_name']]]);
+}
+
+function route_password(): void {
+  $u = rc_need_user(); $b = rc_body();
+  $key = 'pw:' . $u['id'];
+  rc_guard([[$key, 6, 900]]);
+  $row = rc_one('SELECT pass FROM rc_users WHERE id = ?', [$u['id']]);
+  if (!password_verify((string)($b['current'] ?? ''), $row['pass'])) { rc_strike($key); rc_fail(403, 'bad_password', 'Your current password is not right.'); }
+  $new = (string)($b['password'] ?? '');
+  rc_check_password($new);
+  rc_q('UPDATE rc_users SET pass = ? WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $u['id']]);
+  /* sign out everywhere else */
+  $tok = $_COOKIE[RC_COOKIE] ?? '';
+  rc_q('DELETE FROM rc_sessions WHERE user_id = ? AND id <> ?', [$u['id'], rc_hash('s:' . $tok)]);
+  rc_clear($key);
+  rc_json(['ok' => true]);
+}
+
+/* ---------- team: invites and sign-in links (shown on screen until email is set up) ---------- */
+function route_team(): void {
+  $u = rc_need_owner();
+  $users = rc_q('SELECT id, email, name, role, active, created, last_login FROM rc_users WHERE studio_id = ? ORDER BY created', [$u['studio_id']])->fetchAll();
+  $inv = rc_q("SELECT id, kind, email, name, role, created, expires FROM rc_tokens WHERE studio_id = ? AND kind = 'invite' AND used IS NULL AND expires > ? ORDER BY created DESC", [$u['studio_id'], time()])->fetchAll();
+  rc_json([
+    'users' => array_map(fn($r) => ['id' => (int)$r['id'], 'email' => $r['email'], 'name' => $r['name'], 'role' => $r['role'], 'active' => (bool)$r['active'], 'last_login' => $r['last_login'] ? (int)$r['last_login'] : null], $users),
+    'invites' => array_map(fn($r) => ['id' => substr($r['id'], 0, 12), 'email' => $r['email'], 'name' => $r['name'], 'expires' => (int)$r['expires']], $inv),
+  ]);
+}
+function make_token(string $kind, array $by, array $fields): string {
+  $tok = rc_token();
+  rc_q('INSERT INTO rc_tokens (id, kind, studio_id, user_id, email, name, role, created_by, created, expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+    rc_hash('t:' . $tok), $kind, $by['studio_id'], $fields['user_id'] ?? null, $fields['email'] ?? '', $fields['name'] ?? '', 'designer', $by['id'], time(), time() + RC_TOKEN_DAYS * 86400,
+  ]);
+  return $tok;
+}
+function route_invite(): void {
+  $u = rc_need_owner(); $b = rc_body();
+  rc_guard([['invite:' . $u['id'], 40, 3600]]);
+  rc_strike('invite:' . $u['id']);
+  $email = strtolower(rc_str($b['email'] ?? '', 190));
+  $name = rc_str($b['name'] ?? '', 120);
+  if (!rc_valid_email($email)) rc_fail(400, 'bad_email', 'Enter a valid email address.');
+  if (rc_one('SELECT id FROM rc_users WHERE email = ?', [$email])) rc_fail(409, 'exists', 'Someone already has an account with that email.');
+  rc_q("UPDATE rc_tokens SET used = ? WHERE kind = 'invite' AND studio_id = ? AND email = ? AND used IS NULL", [time(), $u['studio_id'], $email]);
+  $tok = make_token('invite', $u, ['email' => $email, 'name' => $name]);
+  rc_json(['link' => rc_link($tok), 'expires' => time() + RC_TOKEN_DAYS * 86400]);
+}
+function route_invite_revoke(): void {
+  $u = rc_need_owner(); $b = rc_body();
+  $id = preg_replace('/[^a-f0-9]/', '', (string)($b['id'] ?? ''));
+  if (strlen($id) !== 12) rc_fail(400, 'bad_id', 'Unknown invite.');
+  rc_q("UPDATE rc_tokens SET used = ? WHERE studio_id = ? AND kind = 'invite' AND used IS NULL AND id LIKE ?", [time(), $u['studio_id'], $id . '%']);
+  rc_json(['ok' => true]);
+}
+function route_reset_link(): void {
+  $u = rc_need_owner(); $b = rc_body();
+  $target = rc_one('SELECT id, email, name FROM rc_users WHERE id = ? AND studio_id = ?', [(int)($b['user_id'] ?? 0), $u['studio_id']]);
+  if (!$target) rc_fail(404, 'not_found', 'That person is not on your team.');
+  rc_q("UPDATE rc_tokens SET used = ? WHERE kind = 'reset' AND user_id = ? AND used IS NULL", [time(), $target['id']]);
+  $tok = make_token('reset', $u, ['user_id' => (int)$target['id'], 'email' => $target['email'], 'name' => $target['name']]);
+  rc_json(['link' => rc_link($tok), 'expires' => time() + RC_TOKEN_DAYS * 86400]);
+}
+function route_team_remove(): void {
+  $u = rc_need_owner(); $b = rc_body();
+  $id = (int)($b['user_id'] ?? 0);
+  if ($id === $u['id']) rc_fail(400, 'self', 'You cannot remove yourself.');
+  $t = rc_one('SELECT id FROM rc_users WHERE id = ? AND studio_id = ?', [$id, $u['studio_id']]);
+  if (!$t) rc_fail(404, 'not_found', 'That person is not on your team.');
+  rc_q('UPDATE rc_users SET active = 0 WHERE id = ?', [$id]);
+  rc_q('DELETE FROM rc_sessions WHERE user_id = ?', [$id]);
+  rc_json(['ok' => true]);
+}
+
+function find_token(string $tok): ?array {
+  if (strlen($tok) < 30 || strlen($tok) > 100) return null;
+  $t = rc_one('SELECT * FROM rc_tokens WHERE id = ?', [rc_hash('t:' . $tok)]);
+  if (!$t || $t['used'] !== null || (int)$t['expires'] < time()) return null;
+  return $t;
+}
+function route_join_info(): void {
+  rc_guard([['join:' . rc_ip(), 30, 900]]);
+  $t = find_token((string)($_GET['t'] ?? ''));
+  if (!$t) { rc_strike('join:' . rc_ip()); rc_fail(404, 'bad_link', 'This link has expired or was already used. Ask for a new one.'); }
+  $studio = rc_one('SELECT name FROM rc_studios WHERE id = ?', [$t['studio_id']]);
+  rc_json(['kind' => $t['kind'], 'email' => $t['email'], 'name' => $t['name'], 'studio' => $studio ? $studio['name'] : '']);
+}
+function route_join(): void {
+  $b = rc_body();
+  rc_guard([['join:' . rc_ip(), 30, 900]]);
+  $t = find_token((string)($b['t'] ?? ''));
+  if (!$t) { rc_strike('join:' . rc_ip()); rc_fail(404, 'bad_link', 'This link has expired or was already used. Ask for a new one.'); }
+  $pass = (string)($b['password'] ?? '');
+  rc_check_password($pass);
+  $db = rc_db(); $db->beginTransaction();
+  $claimed = rc_q('UPDATE rc_tokens SET used = ? WHERE id = ? AND used IS NULL', [time(), $t['id']])->rowCount();
+  if (!$claimed) { $db->rollBack(); rc_fail(404, 'bad_link', 'This link was already used.'); }
+  if ($t['kind'] === 'invite') {
+    $name = rc_str($b['name'] ?? '', 120) ?: $t['name'];
+    if ($name === '') { $db->rollBack(); rc_fail(400, 'bad_name', 'Enter your name.'); }
+    if (rc_one('SELECT id FROM rc_users WHERE email = ?', [$t['email']])) { $db->rollBack(); rc_fail(409, 'exists', 'An account with this email already exists. Sign in instead.'); }
+    rc_q('INSERT INTO rc_users (studio_id, email, name, pass, role, created) VALUES (?, ?, ?, ?, ?, ?)', [$t['studio_id'], $t['email'], $name, password_hash($pass, PASSWORD_DEFAULT), 'designer', time()]);
+    $uid = (int)$db->lastInsertId();
+  } else {
+    $uid = (int)$t['user_id'];
+    rc_q('UPDATE rc_users SET pass = ?, active = 1 WHERE id = ? AND studio_id = ?', [password_hash($pass, PASSWORD_DEFAULT), $uid, $t['studio_id']]);
+    rc_q('DELETE FROM rc_sessions WHERE user_id = ?', [$uid]);
+  }
+  $db->commit();
+  rc_clear('login-em:' . $t['email']);
+  rc_start_session(['id' => $uid]);
+  route_me_for($uid);
+}
+
+/* ---------- sync: homes and the shared library ---------- */
+function home_id(string $id): string {
+  if (!preg_match('/^hm_[A-Za-z0-9_-]{1,60}$/', $id)) rc_fail(400, 'bad_id', 'Unknown home.');
+  return $id;
+}
+function route_sync(): void {
+  $u = rc_need_user();
+  $since = max(0, (int)($_GET['since'] ?? 0));
+  $cursor = (int)rc_q('SELECT seq FROM rc_studios WHERE id = ?', [$u['studio_id']])->fetchColumn();
+  $rows = rc_q('SELECT id, rev, seq, deleted, data, updated FROM rc_homes WHERE studio_id = ? AND seq > ? ORDER BY seq', [$u['studio_id'], $since])->fetchAll();
+  $homes = [];
+  foreach ($rows as $r) {
+    $homes[] = ['id' => $r['id'], 'rev' => (int)$r['rev'], 'deleted' => (bool)$r['deleted'], 'data' => $r['deleted'] ? null : json_decode($r['data'], true)];
+  }
+  $lib = rc_one('SELECT rev, seq, data FROM rc_library WHERE studio_id = ? AND seq > ?', [$u['studio_id'], $since]);
+  rc_json([
+    'cursor' => $cursor,
+    'homes' => $homes,
+    'library' => $lib ? ['rev' => (int)$lib['rev'], 'data' => json_decode($lib['data'], true)] : null,
+  ]);
+}
+/* save one home. base is the revision the browser last saw; a different one means someone else saved first */
+function route_home_put(): void {
+  $u = rc_need_user();
+  $id = home_id((string)($_GET['id'] ?? ''));
+  $raw = file_get_contents('php://input');
+  if (strlen($raw) > RC_MAX_HOME) rc_fail(413, 'too_big', 'This home is too large to save to the server.');
+  $b = json_decode($raw, true);
+  if (!is_array($b) || !is_array($b['data'] ?? null)) rc_fail(400, 'bad_json', 'The request was not valid JSON.');
+  $data = $b['data'];
+  if (($data['id'] ?? '') !== $id || !is_array($data['rooms'] ?? null)) rc_fail(400, 'bad_home', 'That is not a RoomCraft home.');
+  $base = (int)($b['base'] ?? 0);
+  $db = rc_db(); $db->beginTransaction();
+  $cur = rc_one('SELECT rev, deleted FROM rc_homes WHERE studio_id = ? AND id = ? FOR UPDATE', [$u['studio_id'], $id]);
+  $curRev = $cur ? (int)$cur['rev'] : 0;
+  if ($curRev !== $base && !($cur && (int)$cur['deleted'] && !empty($b['restore']))) {
+    $db->rollBack();
+    $row = rc_one('SELECT rev, deleted, data FROM rc_homes WHERE studio_id = ? AND id = ?', [$u['studio_id'], $id]);
+    rc_fail(409, 'conflict', 'This home was changed somewhere else.', ['rev' => (int)$row['rev'], 'deleted' => (bool)$row['deleted'], 'data' => $row['deleted'] ? null : json_decode($row['data'], true)]);
+  }
+  $seq = rc_next_seq($u['studio_id']);
+  $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  $name = mb_substr((string)($data['info']['name'] ?? ''), 0, 200);
+  if ($cur) rc_q('UPDATE rc_homes SET rev = ?, seq = ?, deleted = 0, name = ?, data = ?, updated = ?, updated_by = ? WHERE studio_id = ? AND id = ?', [$curRev + 1, $seq, $name, $json, time(), $u['id'], $u['studio_id'], $id]);
+  else rc_q('INSERT INTO rc_homes (studio_id, id, rev, seq, deleted, name, data, updated, updated_by) VALUES (?, ?, 1, ?, 0, ?, ?, ?, ?)', [$u['studio_id'], $id, $seq, $name, $json, time(), $u['id']]);
+  $db->commit();
+  rc_json(['rev' => $curRev + 1, 'seq' => $seq]);
+}
+function route_home_delete(): void {
+  $u = rc_need_user();
+  $id = home_id((string)($_GET['id'] ?? ''));
+  $db = rc_db(); $db->beginTransaction();
+  $cur = rc_one('SELECT rev FROM rc_homes WHERE studio_id = ? AND id = ? FOR UPDATE', [$u['studio_id'], $id]);
+  if (!$cur) { $db->rollBack(); rc_json(['ok' => true, 'rev' => 0]); }
+  $seq = rc_next_seq($u['studio_id']);
+  /* keep a tombstone so other browsers learn about the delete; the content goes */
+  rc_q("UPDATE rc_homes SET rev = rev + 1, seq = ?, deleted = 1, data = '{}', updated = ?, updated_by = ? WHERE studio_id = ? AND id = ?", [$seq, time(), $u['id'], $u['studio_id'], $id]);
+  $db->commit();
+  rc_json(['ok' => true, 'rev' => (int)$cur['rev'] + 1]);
+}
+function route_library_put(): void {
+  $u = rc_need_user();
+  $raw = file_get_contents('php://input');
+  if (strlen($raw) > RC_MAX_HOME) rc_fail(413, 'too_big', 'Your catalogs are too large to save to the server.');
+  $b = json_decode($raw, true);
+  if (!is_array($b) || !is_array($b['data'] ?? null)) rc_fail(400, 'bad_json', 'The request was not valid JSON.');
+  $base = (int)($b['base'] ?? 0);
+  $db = rc_db(); $db->beginTransaction();
+  $cur = rc_one('SELECT rev, data FROM rc_library WHERE studio_id = ? FOR UPDATE', [$u['studio_id']]);
+  $curRev = $cur ? (int)$cur['rev'] : 0;
+  if ($curRev !== $base) { $db->rollBack(); rc_fail(409, 'conflict', 'Your library was changed somewhere else.', ['rev' => $curRev, 'data' => json_decode($cur['data'], true)]); }
+  $seq = rc_next_seq($u['studio_id']);
+  $json = json_encode($b['data'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  if ($cur) rc_q('UPDATE rc_library SET rev = ?, seq = ?, data = ?, updated = ? WHERE studio_id = ?', [$curRev + 1, $seq, $json, time(), $u['studio_id']]);
+  else rc_q('INSERT INTO rc_library (studio_id, rev, seq, data, updated) VALUES (?, 1, ?, ?, ?)', [$u['studio_id'], $seq, $json, time()]);
+  $db->commit();
+  rc_json(['rev' => $curRev + 1, 'seq' => $seq]);
+}
+
+/* ---------- photos ---------- */
+function media_id(string $id): string {
+  if (!preg_match('/^md_[A-Za-z0-9]{4,40}$/', $id)) rc_fail(400, 'bad_id', 'Unknown photo.');
+  return $id;
+}
+function route_media_missing(): void {
+  $u = rc_need_user(); $b = rc_body();
+  $ids = array_values(array_unique(array_filter(array_map('strval', (array)($b['ids'] ?? [])), fn($i) => (bool)preg_match('/^md_[A-Za-z0-9]{4,40}$/', $i))));
+  $ids = array_slice($ids, 0, 2000);
+  if (!$ids) rc_json(['missing' => []]);
+  $have = [];
+  foreach (array_chunk($ids, 200) as $chunk) {
+    $in = implode(',', array_fill(0, count($chunk), '?'));
+    foreach (rc_q("SELECT id FROM rc_media WHERE studio_id = ? AND id IN ($in)", array_merge([$u['studio_id']], $chunk))->fetchAll() as $r) $have[$r['id']] = 1;
+  }
+  rc_json(['missing' => array_values(array_filter($ids, fn($i) => !isset($have[$i])))]);
+}
+function route_media_put(): void {
+  $u = rc_need_user();
+  $id = media_id((string)($_GET['id'] ?? ''));
+  $mime = strtolower(trim(explode(';', (string)($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+  if (!in_array($mime, RC_MIMES, true)) rc_fail(415, 'bad_type', 'Only photos can be uploaded.');
+  $bytes = file_get_contents('php://input');
+  if ($bytes === '' || strlen($bytes) > RC_MAX_MEDIA) rc_fail(413, 'too_big', 'That photo is too large.');
+  rc_q('INSERT IGNORE INTO rc_media (studio_id, id, mime, size, data, created) VALUES (?, ?, ?, ?, ?, ?)', [$u['studio_id'], $id, $mime, strlen($bytes), $bytes, time()]);
+  rc_json(['ok' => true]);
+}
+function route_media_get(): void {
+  $u = rc_need_user();
+  $id = media_id((string)($_GET['id'] ?? ''));
+  $r = rc_one('SELECT mime, data FROM rc_media WHERE studio_id = ? AND id = ?', [$u['studio_id'], $id]);
+  if (!$r) rc_fail(404, 'not_found', 'Photo not found.');
+  header('Content-Type: ' . (in_array($r['mime'], RC_MIMES, true) ? $r['mime'] : 'application/octet-stream'));
+  header("Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'");
+  header('Cache-Control: private, max-age=31536000, immutable');
+  header('Content-Length: ' . strlen($r['data']));
+  echo $r['data'];
+  exit;
+}

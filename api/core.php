@@ -1,0 +1,208 @@
+<?php
+/* RoomCraft AI server: config, database, sessions, rate limits.
+   Loaded only by api/index.php. Secrets live in the site's .env file, never in the repo. */
+declare(strict_types=1);
+if (!defined('RC_API')) { http_response_code(404); exit; }
+
+const RC_SESSION_DAYS = 30;
+const RC_TOKEN_DAYS = 7;
+const RC_COOKIE = 'rc_sess';
+const RC_MAX_HOME = 25 * 1024 * 1024;
+const RC_MAX_MEDIA = 15 * 1024 * 1024;
+const RC_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml', 'image/avif'];
+
+/* ---------- config ---------- */
+function rc_env(): array {
+  static $env = null;
+  if ($env !== null) return $env;
+  $env = [];
+  foreach ([dirname(__DIR__) . '/.env', dirname(__DIR__, 2) . '/.env'] as $f) {
+    if (!is_readable($f)) continue;
+    foreach (file($f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+      $line = trim($line);
+      if ($line === '' || $line[0] === '#') continue;
+      if (str_starts_with($line, 'export ')) $line = substr($line, 7);
+      $eq = strpos($line, '=');
+      if ($eq === false) continue;
+      $k = trim(substr($line, 0, $eq)); $v = trim(substr($line, $eq + 1));
+      if (strlen($v) > 1 && ($v[0] === '"' || $v[0] === "'") && substr($v, -1) === $v[0]) $v = substr($v, 1, -1);
+      if (!isset($env[$k])) $env[$k] = $v;
+    }
+    break;
+  }
+  return $env;
+}
+function rc_cfg(string $k, string $def = ''): string {
+  $v = getenv($k);
+  if ($v !== false && $v !== '') return $v;
+  $e = rc_env();
+  return isset($e[$k]) && $e[$k] !== '' ? $e[$k] : $def;
+}
+function rc_key(): string {
+  $k = rc_cfg('RC_APP_KEY');
+  if (strlen($k) < 32) rc_fail(503, 'not_configured', 'The server is missing its app key.');
+  return $k;
+}
+
+/* ---------- responses ---------- */
+function rc_json($data, int $code = 200): void {
+  http_response_code($code);
+  header('Content-Type: application/json; charset=utf-8');
+  echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  exit;
+}
+function rc_fail(int $code, string $err, string $msg = '', array $extra = []): void {
+  rc_json(array_merge(['error' => $err, 'message' => $msg], $extra), $code);
+}
+function rc_body(): array {
+  $raw = file_get_contents('php://input');
+  if ($raw === '' || $raw === false) return [];
+  $d = json_decode($raw, true);
+  if (!is_array($d)) rc_fail(400, 'bad_json', 'The request was not valid JSON.');
+  return $d;
+}
+function rc_str($v, int $max = 200): string { return mb_substr(trim(is_scalar($v) ? (string)$v : ''), 0, $max); }
+
+/* ---------- database ---------- */
+function rc_db(): PDO {
+  static $pdo = null;
+  if ($pdo) return $pdo;
+  $name = rc_cfg('RC_DB_NAME');
+  if ($name === '') rc_fail(503, 'not_configured', 'The server database is not set up yet.');
+  $host = rc_cfg('RC_DB_HOST', '127.0.0.1');
+  $port = rc_cfg('RC_DB_PORT', '3306');
+  try {
+    $pdo = new PDO("mysql:host=$host;port=$port;dbname=$name;charset=utf8mb4", rc_cfg('RC_DB_USER'), rc_cfg('RC_DB_PASS'), [
+      PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
+  } catch (Throwable $e) {
+    error_log('RoomCraft DB: ' . $e->getMessage());
+    rc_fail(503, 'db_down', 'The server database is not reachable.');
+  }
+  rc_migrate($pdo);
+  return $pdo;
+}
+function rc_q(string $sql, array $args = []): PDOStatement { $s = rc_db()->prepare($sql); $s->execute($args); return $s; }
+function rc_one(string $sql, array $args = []): ?array { $r = rc_q($sql, $args)->fetch(); return $r ?: null; }
+
+function rc_migrate(PDO $pdo): void {
+  $pdo->exec("CREATE TABLE IF NOT EXISTS rc_meta (k VARCHAR(40) PRIMARY KEY, v TEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $ver = (int)($pdo->query("SELECT v FROM rc_meta WHERE k='schema'")->fetchColumn() ?: 0);
+  if ($ver >= 1) return;
+  $pdo->exec("CREATE TABLE IF NOT EXISTS rc_studios (
+    id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(120) NOT NULL, seq BIGINT NOT NULL DEFAULT 0, created INT NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS rc_users (
+    id INT AUTO_INCREMENT PRIMARY KEY, studio_id INT NOT NULL, email VARCHAR(190) NOT NULL UNIQUE, name VARCHAR(120) NOT NULL,
+    pass VARCHAR(255) NOT NULL, role VARCHAR(20) NOT NULL, active TINYINT NOT NULL DEFAULT 1, created INT NOT NULL, last_login INT NULL,
+    KEY (studio_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS rc_sessions (
+    id CHAR(64) PRIMARY KEY, user_id INT NOT NULL, created INT NOT NULL, expires INT NOT NULL, seen INT NOT NULL, agent VARCHAR(200) NOT NULL DEFAULT '',
+    KEY (user_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS rc_tokens (
+    id CHAR(64) PRIMARY KEY, kind VARCHAR(20) NOT NULL, studio_id INT NOT NULL, user_id INT NULL, email VARCHAR(190) NOT NULL DEFAULT '',
+    name VARCHAR(120) NOT NULL DEFAULT '', role VARCHAR(20) NOT NULL DEFAULT 'designer', created_by INT NOT NULL, created INT NOT NULL, expires INT NOT NULL, used INT NULL,
+    KEY (studio_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS rc_attempts (
+    k CHAR(64) NOT NULL, at INT NOT NULL, KEY (k, at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS rc_homes (
+    studio_id INT NOT NULL, id VARCHAR(64) NOT NULL, rev INT NOT NULL, seq BIGINT NOT NULL, deleted TINYINT NOT NULL DEFAULT 0,
+    name VARCHAR(200) NOT NULL DEFAULT '', data LONGTEXT NOT NULL, updated INT NOT NULL, updated_by INT NOT NULL,
+    PRIMARY KEY (studio_id, id), KEY (studio_id, seq)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS rc_library (
+    studio_id INT PRIMARY KEY, rev INT NOT NULL, seq BIGINT NOT NULL, data LONGTEXT NOT NULL, updated INT NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS rc_media (
+    studio_id INT NOT NULL, id VARCHAR(64) NOT NULL, mime VARCHAR(60) NOT NULL, size INT NOT NULL, data LONGBLOB NOT NULL, created INT NOT NULL,
+    PRIMARY KEY (studio_id, id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $pdo->exec("REPLACE INTO rc_meta (k, v) VALUES ('schema', '1')");
+}
+
+/* ---------- hashing and tokens ---------- */
+function rc_hash(string $v): string { return hash_hmac('sha256', $v, rc_key()); }
+function rc_token(): string { return rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '='); }
+function rc_ip(): string { return (string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'); }
+
+/* ---------- rate limits: failed attempts per key inside a window ---------- */
+function rc_limited(string $key, int $max, int $window): bool {
+  $k = rc_hash('rl:' . $key);
+  rc_q('DELETE FROM rc_attempts WHERE at < ?', [time() - 86400]);
+  $n = (int)rc_q('SELECT COUNT(*) FROM rc_attempts WHERE k = ? AND at > ?', [$k, time() - $window])->fetchColumn();
+  return $n >= $max;
+}
+function rc_strike(string $key): void { rc_q('INSERT INTO rc_attempts (k, at) VALUES (?, ?)', [rc_hash('rl:' . $key), time()]); }
+function rc_clear(string $key): void { rc_q('DELETE FROM rc_attempts WHERE k = ?', [rc_hash('rl:' . $key)]); }
+function rc_guard(array $keys): void {
+  foreach ($keys as [$key, $max, $window]) {
+    if (rc_limited($key, $max, $window)) rc_fail(429, 'too_many', 'Too many tries. Wait 15 minutes and try again.');
+  }
+}
+
+/* ---------- sessions ---------- */
+function rc_https(): bool {
+  return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') || (($_SERVER['SERVER_PORT'] ?? '') === '443');
+}
+function rc_set_cookie(string $value, int $expires): void {
+  setcookie(RC_COOKIE, $value, ['expires' => $expires, 'path' => '/', 'secure' => rc_https(), 'httponly' => true, 'samesite' => 'Lax']);
+}
+function rc_start_session(array $user): void {
+  $tok = rc_token();
+  $exp = time() + RC_SESSION_DAYS * 86400;
+  rc_q('INSERT INTO rc_sessions (id, user_id, created, expires, seen, agent) VALUES (?, ?, ?, ?, ?, ?)',
+    [rc_hash('s:' . $tok), $user['id'], time(), $exp, time(), mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 200)]);
+  rc_q('UPDATE rc_users SET last_login = ? WHERE id = ?', [time(), $user['id']]);
+  rc_q('DELETE FROM rc_sessions WHERE expires < ?', [time()]);
+  rc_set_cookie($tok, $exp);
+}
+function rc_end_session(): void {
+  $tok = $_COOKIE[RC_COOKIE] ?? '';
+  if ($tok !== '') rc_q('DELETE FROM rc_sessions WHERE id = ?', [rc_hash('s:' . $tok)]);
+  rc_set_cookie('', time() - 3600);
+}
+/* the signed-in user, or null. Sessions slide forward while in use. */
+function rc_user(): ?array {
+  static $u = false;
+  if ($u !== false) return $u;
+  $u = null;
+  $tok = $_COOKIE[RC_COOKIE] ?? '';
+  if (!is_string($tok) || strlen($tok) < 30 || strlen($tok) > 100) return null;
+  $sid = rc_hash('s:' . $tok);
+  $row = rc_one('SELECT s.id AS sid, s.expires, s.seen, u.id, u.studio_id, u.email, u.name, u.role, u.active FROM rc_sessions s JOIN rc_users u ON u.id = s.user_id WHERE s.id = ?', [$sid]);
+  if (!$row || (int)$row['expires'] < time() || !(int)$row['active']) return null;
+  if (time() - (int)$row['seen'] > 3600) {
+    $exp = time() + RC_SESSION_DAYS * 86400;
+    rc_q('UPDATE rc_sessions SET seen = ?, expires = ? WHERE id = ?', [time(), $exp, $sid]);
+    rc_set_cookie($tok, $exp);
+  }
+  $u = ['id' => (int)$row['id'], 'studio_id' => (int)$row['studio_id'], 'email' => $row['email'], 'name' => $row['name'], 'role' => $row['role']];
+  return $u;
+}
+function rc_need_user(): array { $u = rc_user(); if (!$u) rc_fail(401, 'signed_out', 'Please sign in.'); return $u; }
+function rc_need_owner(): array { $u = rc_need_user(); if ($u['role'] !== 'owner') rc_fail(403, 'not_allowed', 'Only the studio owner can do that.'); return $u; }
+
+function rc_public_user(array $u): array { return ['id' => (int)$u['id'], 'email' => $u['email'], 'name' => $u['name'], 'role' => $u['role']]; }
+function rc_valid_email(string $e): bool { return (bool)filter_var($e, FILTER_VALIDATE_EMAIL) && strlen($e) <= 190; }
+function rc_check_password(string $p): void {
+  if (mb_strlen($p) < 10) rc_fail(400, 'weak_password', 'Use at least 10 characters for your password.');
+  if (strlen($p) > 200) rc_fail(400, 'weak_password', 'That password is too long.');
+}
+function rc_next_seq(int $studio): int {
+  rc_q('UPDATE rc_studios SET seq = LAST_INSERT_ID(seq + 1) WHERE id = ?', [$studio]);
+  return (int)rc_db()->query('SELECT LAST_INSERT_ID()')->fetchColumn();
+}
+/* links point at the app itself, so they work on the test address today and the real domain later */
+function rc_link(string $tok): string {
+  $base = rc_cfg('RC_PUBLIC_URL');
+  if ($base === '') {
+    $host = preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
+    $dir = rtrim(str_replace('\\', '/', dirname(dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/api/index.php')))), '/');
+    $base = (rc_https() ? 'https' : 'http') . '://' . $host . $dir;
+  }
+  return rtrim($base, '/') . '/#join=' . $tok;
+}

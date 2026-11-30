@@ -97,6 +97,7 @@
     var el = document.getElementById('saveState');
     if (!el) return;
     if (RC.db.mode === 'memory') { txt = 'Not saved'; kind = 'warn'; el.title = 'This browser is blocking storage (often a private window). Export your homes before closing.'; }
+    else if (RC.cloud && RC.cloud.on() && !kind) return; /* your account shows its own sync state */
     el.querySelector('.txt').textContent = txt;
     el.className = 'save-state' + (kind ? ' ' + kind : '');
   }
@@ -138,6 +139,7 @@
   /* ---------- library shared by every home ---------- */
   function saveLibrary() { return RC.db.setMeta('library', store.library).catch(function () { U.toast('Could not save your palettes', 'warn'); }); }
   store.saveLibrary = saveLibrary;
+  store.setSaveState = setSaveState;
   function mergePalettes(list) {
     var lib = store.library.palettes, added = 0;
     (RC.palettes ? RC.palettes.sanitize(list) : (list || [])).forEach(function (p) { if (!lib.some(function (x) { return x.id === p.id; })) { lib.push(p); added++; } });
@@ -159,6 +161,8 @@
     store.library = { palettes: RC.palettes ? RC.palettes.sanitize(lib.palettes) : (lib.palettes || []), catalogs: cleanCatalogs(lib.catalogs), demoOn: lib.demoOn !== false };
     RC.catalog.setCustom(store.library.catalogs);
   }
+  store.useLibrary = useLibrary;
+  store.cleanCatalogs = cleanCatalogs;
   store.saveCatalogs = function () { RC.catalog.setCustom(store.library.catalogs); store.emit('catalog'); return saveLibrary(); };
   store.catalogById = function (id) { return store.library.catalogs.filter(function (c) { return c.id === id; })[0] || null; };
   /* add catalogs from a file; pieces you already have stay as they are */
@@ -287,7 +291,8 @@
       store.library.catalogs.forEach(function (c) { c.items.forEach(function (it) { if (it.photo && it.photo.indexOf('idb:') === 0) catPhotos.push(it.photo.slice(4)); }); });
       return RC.db.warm(mediaIds(home).concat(catPhotos)).then(function () {
         use(home, false);
-        if (!pick) return writeNow();
+        /* remember the starter sample, so signing in on a new browser does not add another copy to your account */
+        if (!pick) return writeNow().then(function () { return RC.db.setMeta('autoSample', home.id, true); });
       });
     }).then(function () { setSaveState('Saved in this browser'); return store.project; });
   };

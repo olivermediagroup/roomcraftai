@@ -1,0 +1,502 @@
+/* RoomCraft AI: designer sign-in and sync to your own server (api/ on the same site).
+   The browser keeps a full copy of your homes, so the app still works offline;
+   every save is queued and sent to your account when the server can be reached. */
+(function () {
+  'use strict';
+  var RC = (window.RC = window.RC || {});
+  var U = RC.U;
+  var API = 'api/';
+  var C = (RC.cloud = {});
+
+  /* a sign-in link (#join=...) is read before the app routes, then removed from the address bar */
+  var joinToken = null;
+  (function () {
+    var m = /^#join=([A-Za-z0-9_-]{30,100})/.exec(location.hash || '');
+    if (!m) return;
+    joinToken = m[1];
+    try { history.replaceState(null, '', location.pathname + location.search + '#homes'); } catch (e) { location.hash = '#homes'; }
+  })();
+
+  var available = false, health = null, me = null;
+  /* sync state kept in this browser: last server revision of each home, what still needs sending */
+  var st = null;
+  function fresh() { return { user: null, studio: null, cursor: 0, homes: {}, lib: 0, dirty: {}, libDirty: 0, n: 0 }; }
+  function saveSt() { return RC.db.setMeta('cloud', st, true).catch(function () {}); }
+
+  C.on = function () { return !!me; };
+  C.user = function () { return me; };
+
+  /* ---------- talking to the server ---------- */
+  function call(method, route, body, extra) {
+    var opts = { method: method, credentials: 'same-origin', headers: { 'X-RC': '1' } };
+    if (body instanceof Blob) { opts.body = body; opts.headers['Content-Type'] = body.type || 'application/octet-stream'; }
+    else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
+    return fetch(API + '?r=' + route + (extra || ''), opts).then(function (res) {
+      var type = res.headers.get('Content-Type') || '';
+      if (type.indexOf('application/json') < 0) {
+        if (res.ok) return res.blob();
+        var e0 = new Error('Server error'); e0.status = res.status; throw e0;
+      }
+      return res.json().then(function (data) {
+        if (res.ok) return data;
+        var e = new Error(data && data.message || 'Server error'); e.status = res.status; e.code = data && data.error; e.data = data; throw e;
+      });
+    }, function () { var e = new Error('offline'); e.offline = true; throw e; });
+  }
+
+  /* ---------- status in the top bar ---------- */
+  var state = 'idle';
+  function show(kind) {
+    state = kind;
+    var el = document.getElementById('saveState');
+    if (!el || !me) return;
+    var map = {
+      idle: ['Saved to your account', ''],
+      busy: ['Syncing...', 'busy'],
+      offline: ['Offline, will sync', 'warn'],
+      signedout: ['Signed out, sign in to sync', 'warn'],
+      error: ['Sync problem, will retry', 'warn']
+    }[kind] || ['Saved to your account', ''];
+    el.querySelector('.txt').textContent = map[0];
+    el.className = 'save-state' + (map[1] ? ' ' + map[1] : '');
+    el.title = kind === 'offline' ? 'Your changes are safe in this browser and will be sent to your account when you are back online.' : 'Your homes are saved to your account and kept in this browser for offline use.';
+  }
+
+  /* ---------- what changed in this browser ---------- */
+  function onWrite(kind, id) {
+    if (!st || !st.user) return; /* signed out but this browser was signed in before: still note the change */
+    if (kind === 'home') { st.n++; st.dirty[id] = st.n; }
+    else if (kind === 'meta' && id === 'library') { st.n++; st.libDirty = st.n; }
+    else return;
+    saveSt();
+    if (me) { show('busy'); soon(); }
+  }
+  var soonTimer = null;
+  function soon(ms) { clearTimeout(soonTimer); soonTimer = setTimeout(function () { C.sync(); }, ms == null ? 1200 : ms); }
+
+  /* ---------- photos ---------- */
+  function homePhotoIds(h) { return RC.store.mediaIds(h || {}); }
+  function libPhotoIds(lib) {
+    var out = [];
+    ((lib && lib.catalogs) || []).forEach(function (c) { (c.items || []).forEach(function (it) { if (it.photo && it.photo.indexOf('idb:') === 0) out.push(it.photo.slice(4)); }); });
+    return out;
+  }
+  function uploadPhotos(ids) {
+    if (!ids.length) return Promise.resolve();
+    return call('POST', 'media/missing', { ids: ids }).then(function (r) {
+      return r.missing.reduce(function (p, id) {
+        return p.then(function () { return RC.db.getMedia(id); }).then(function (rec) {
+          if (rec && rec.blob) return call('PUT', 'media', rec.blob, '&id=' + encodeURIComponent(id));
+        });
+      }, Promise.resolve());
+    });
+  }
+  function downloadPhotos(ids) {
+    return Promise.all(ids.map(function (id) {
+      return RC.db.getMedia(id).then(function (rec) {
+        if (rec) return;
+        return call('GET', 'media', undefined, '&id=' + encodeURIComponent(id)).then(function (blob) { return RC.db.putMediaAs(id, blob); }).catch(function () { /* shows as a missing photo */ });
+      });
+    }));
+  }
+
+  /* ---------- pull: take what changed on the server ---------- */
+  function sortRecent(list) { return list.sort(function (a, b) { return String(b.updated).localeCompare(String(a.updated)); }); }
+  function keepCopy(local) {
+    /* both sides changed the same home: keep yours as a copy, so nothing is lost */
+    var copy = JSON.parse(JSON.stringify(local));
+    copy.id = null; copy.created = null;
+    copy.info = Object.assign({}, copy.info, { name: (copy.info && copy.info.name || 'Home') + ' (conflict copy)' });
+    var h = RC.store.hydrateHome(copy);
+    return RC.db.putHome(h).then(function () { U.toast('"' + local.info.name + '" was changed on another device. Your version was kept as a copy.', 'warn'); });
+  }
+  var openChanged = false;
+  function takeHome(h) {
+    var id = h.id, open = RC.store.project && RC.store.project.id === id;
+    if (h.deleted) {
+      delete st.homes[id]; delete st.dirty[id];
+      if (open) { openChanged = 'deleted'; return RC.store.deleteHome(id).then(function () { delete st.dirty[id]; }); }
+      return RC.db.deleteHome(id, true);
+    }
+    var home = RC.store.hydrateHome(h.data);
+    return downloadPhotos(homePhotoIds(home)).then(function () { return RC.db.putHome(home, true); }).then(function () {
+      st.homes[id] = h.rev;
+      if (open) openChanged = 'changed';
+    });
+  }
+  function pull() {
+    return call('GET', 'sync', undefined, '&since=' + (st.cursor || 0)).then(function (r) {
+      var jobs = Promise.resolve();
+      r.homes.forEach(function (h) {
+        jobs = jobs.then(function () {
+          if ((st.homes[h.id] || 0) >= h.rev) return; /* our own save coming back */
+          if (st.dirty[h.id]) {
+            if (h.deleted) { st.homes[h.id] = h.rev; st.restore = st.restore || {}; st.restore[h.id] = 1; return; } /* edited here: bring it back */
+            return RC.db.getHome(h.id).then(function (local) { return local ? keepCopy(local) : null; }).then(function () { delete st.dirty[h.id]; return takeHome(h); });
+          }
+          return takeHome(h);
+        });
+      });
+      return jobs.then(function () {
+        if (!r.library || r.library.rev <= st.lib) return;
+        if (st.libDirty) return mergeLibrary(r.library);
+        return downloadPhotos(libPhotoIds(r.library.data)).then(function () {
+          st.lib = r.library.rev;
+          RC.store.useLibrary(r.library.data);
+          RC.db.setMeta('library', RC.store.library, true);
+          RC.store.emit('catalog'); RC.store.emit('palettes');
+        });
+      }).then(function () { st.cursor = Math.max(st.cursor || 0, r.cursor); return saveSt(); }).then(afterPull);
+    });
+  }
+  /* library changed in two places: combine palettes and catalogs by id, keep both */
+  function mergeLibrary(server) {
+    var mine = RC.store.library, theirs = server.data || {};
+    var pals = (theirs.palettes || []).slice();
+    (mine.palettes || []).forEach(function (p) { if (!pals.some(function (x) { return x.id === p.id; })) pals.push(p); });
+    var cats = JSON.parse(JSON.stringify(theirs.catalogs || []));
+    (mine.catalogs || []).forEach(function (c) {
+      var t = cats.filter(function (x) { return x.id === c.id; })[0];
+      if (!t) { cats.push(c); return; }
+      c.items.forEach(function (it) { var i = t.items.findIndex(function (x) { return x.id === it.id; }); if (i < 0) t.items.push(it); else t.items[i] = it; });
+      t.name = c.name; t.brand = c.brand; t.markup = c.markup; t.on = c.on; t.mapping = c.mapping || t.mapping;
+    });
+    return downloadPhotos(libPhotoIds(theirs)).then(function () {
+      st.lib = server.rev;
+      RC.store.useLibrary({ palettes: pals, catalogs: cats, demoOn: mine.demoOn });
+      st.n++; st.libDirty = st.n;
+      RC.store.emit('catalog'); RC.store.emit('palettes');
+      return RC.db.setMeta('library', RC.store.library, true);
+    });
+  }
+  function afterPull() {
+    var what = openChanged; openChanged = false;
+    if (what === 'changed') return RC.store.reloadHome().then(function () { U.toast('Updated with changes from another device'); refreshHomes(); });
+    refreshHomes();
+  }
+  function refreshHomes() { if (RC.app && RC.app.view && RC.app.view() === 'homes') RC.homes.render(); }
+
+  /* ---------- push: send what changed here ---------- */
+  function pushHome(id) {
+    var mark = st.dirty[id];
+    return RC.db.getHome(id).then(function (home) {
+      if (!home) {
+        if (!st.homes[id]) { if (st.dirty[id] === mark) delete st.dirty[id]; return; }
+        return call('DELETE', 'home', undefined, '&id=' + encodeURIComponent(id)).then(function () { delete st.homes[id]; if (st.dirty[id] === mark) delete st.dirty[id]; });
+      }
+      var restore = st.restore && st.restore[id];
+      return uploadPhotos(homePhotoIds(home)).then(function () {
+        return call('PUT', 'home', { base: st.homes[id] || 0, data: home, restore: !!restore }, '&id=' + encodeURIComponent(id));
+      }).then(function (r) {
+        st.homes[id] = r.rev; if (st.restore) delete st.restore[id];
+        if (st.dirty[id] === mark) delete st.dirty[id];
+      }, function (err) {
+        if (err.status !== 409) throw err;
+        var d = err.data || {};
+        if (d.deleted) { st.homes[id] = d.rev; st.restore = st.restore || {}; st.restore[id] = 1; return; }
+        /* someone saved this home first: keep ours as a copy and take theirs */
+        return keepCopy(home).then(function () { delete st.dirty[id]; return takeHome({ id: id, rev: d.rev, data: d.data }); });
+      });
+    });
+  }
+  function pushLibrary() {
+    var mark = st.libDirty, lib = RC.store.library;
+    return uploadPhotos(libPhotoIds(lib)).then(function () {
+      return call('PUT', 'library', { base: st.lib || 0, data: lib });
+    }).then(function (r) {
+      st.lib = r.rev; if (st.libDirty === mark) st.libDirty = 0;
+    }, function (err) {
+      if (err.status !== 409) throw err;
+      return mergeLibrary({ rev: err.data.rev, data: err.data.data });
+    });
+  }
+  function push() {
+    var ids = Object.keys(st.dirty);
+    var p = ids.reduce(function (acc, id) { return acc.then(function () { return pushHome(id); }).then(saveSt); }, Promise.resolve());
+    return p.then(function () { if (st.libDirty) return pushLibrary().then(saveSt); }).then(function () {
+      if (Object.keys(st.dirty).length || st.libDirty) return push(); /* more came in while sending, or a conflict was resolved */
+    });
+  }
+
+  /* ---------- the sync loop ---------- */
+  var running = null, again = false, failures = 0, retryTimer = null;
+  C.sync = function () {
+    if (!me || !st) return Promise.resolve();
+    if (running) { again = true; return running; }
+    show('busy');
+    running = RC.store.flush().then(pull).then(push).then(function () {
+      failures = 0; show('idle');
+      refreshHomes();
+    }, function (err) {
+      if (err.status === 401) { signedOut(); return; }
+      failures++;
+      show(err.offline ? 'offline' : 'error');
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(C.sync, Math.min(120000, 5000 * Math.pow(2, failures - 1)));
+      if (!err.offline && window.console) console.warn('RoomCraft sync:', err.message);
+    }).then(function () {
+      running = null;
+      if (again) { again = false; return C.sync(); }
+    });
+    return running;
+  };
+
+  /* ---------- signing in and out ---------- */
+  function signedIn(data) {
+    me = data;
+    document.body.classList.add('is-signed-in');
+    document.body.classList.toggle('is-owner', me.user.role === 'owner');
+    paintAccount();
+  }
+  function signedOut() {
+    var was = me; me = null;
+    document.body.classList.remove('is-signed-in', 'is-owner');
+    paintAccount();
+    if (was) {
+      var el = document.getElementById('saveState');
+      if (el) { el.querySelector('.txt').textContent = 'Signed out, sign in to sync'; el.className = 'save-state warn'; }
+      U.toast('You were signed out. Sign in again to keep syncing.', 'warn');
+    }
+  }
+  /* first sign-in in this browser: the homes already here join your account */
+  function adopt(data) {
+    return RC.db.getMeta('cloud').then(function (old) {
+      var sameAccount = old && old.user && old.user.id === data.user.id && old.studio && old.studio.id === data.studio.id;
+      if (old && old.user && !sameAccount) {
+        /* a different designer used this browser before: start clean */
+        return RC.db.wipe().then(function () { return 'reload'; });
+      }
+      if (sameAccount) { st = old; return null; }
+      st = fresh(); st.user = data.user; st.studio = data.studio;
+      return Promise.all([RC.db.allHomes(), RC.db.getMeta('autoSample'), call('GET', 'sync', undefined, '&since=0')]).then(function (res) {
+        var homes = res[0], auto = res[1], server = res[2];
+        var serverHas = server.homes.some(function (h) { return !h.deleted; });
+        homes.forEach(function (h) {
+          if (h.id === auto && serverHas) { st.dropSample = h.id; return; }
+          st.n++; st.dirty[h.id] = st.n;
+        });
+        st.n++; st.libDirty = st.n;
+        return saveSt();
+      });
+    });
+  }
+  function begin(data) {
+    return adopt(data).then(function (r) {
+      if (r === 'reload') { location.reload(); return; }
+      signedIn(data);
+      return C.sync().then(function () {
+        if (!st.dropSample) return;
+        var id = st.dropSample; delete st.dropSample; saveSt();
+        return RC.store.allHomes().then(function (list) {
+          if (list.length < 2) return;
+          if (RC.store.project && RC.store.project.id === id) {
+            var next = sortRecent(list.filter(function (h) { return h.id !== id; }))[0];
+            return RC.store.openHome(next.id).then(function () { return RC.db.deleteHome(id, true); }).then(function () { RC.app.setView(RC.app.view()); refreshHomes(); });
+          }
+          return RC.db.deleteHome(id, true).then(refreshHomes);
+        });
+      });
+    });
+  }
+
+  C.signOut = function () {
+    return U.confirm('Sign out?', 'Your homes stay in your account. This browser forgets its copy, so the next person here starts fresh.', 'Sign out').then(function (ok) {
+      if (!ok) return;
+      return C.sync().catch(function () {}).then(function () {
+        if (st && (Object.keys(st.dirty).length || st.libDirty)) {
+          return U.confirm('Some changes have not reached your account', 'You look to be offline. Signing out now loses the changes that have not synced yet. Sign out anyway?', 'Sign out anyway');
+        }
+        return true;
+      }).then(function (go) {
+        if (!go) return;
+        return call('POST', 'logout', {}).catch(function () {}).then(function () { return RC.db.wipe(); }).then(function () {
+          try { history.replaceState(null, '', location.pathname + '#homes'); } catch (e) { /* ignore */ }
+          location.reload();
+        });
+      });
+    });
+  };
+
+  /* ---------- account dialogs ---------- */
+  function el(id) { return document.getElementById(id); }
+  var authMode = 'signin';
+  function setAuthMode(mode, info) {
+    authMode = mode; info = info || {};
+    var titles = { signin: 'Sign in', setup: 'Create the owner account', invite: 'Join ' + (info.studio || 'the studio'), reset: 'Set a new password' };
+    var notes = {
+      signin: 'Sign in to keep your homes, catalogs, and photos in your account and open them on any device.',
+      setup: 'This is the first account on this server. It becomes the studio owner, who can invite designers.',
+      invite: 'You were invited to RoomCraft. Choose a password to finish setting up your account.',
+      reset: 'Choose a new password for your account.'
+    };
+    el('authTitle').textContent = titles[mode];
+    el('authNote').textContent = notes[mode];
+    el('authErr').hidden = true;
+    var show = { name: mode === 'setup' || mode === 'invite', studio: mode === 'setup', email: mode === 'signin' || mode === 'setup', code: mode === 'setup', fixed: mode === 'invite' || mode === 'reset' };
+    el('authNameRow').hidden = !show.name; el('authStudioRow').hidden = !show.studio; el('authEmailRow').hidden = !show.email; el('authCodeRow').hidden = !show.code;
+    el('authFixed').hidden = !show.fixed; el('authFixed').textContent = info.email ? 'Account: ' + info.email : '';
+    el('authName').value = info.name || ''; el('authPass').value = '';
+    el('authPass').setAttribute('autocomplete', mode === 'signin' ? 'current-password' : 'new-password');
+    el('authPassHint').hidden = mode === 'signin';
+    el('authSubmit').textContent = { signin: 'Sign in', setup: 'Create account', invite: 'Join', reset: 'Save password' }[mode];
+    el('authSwitch').hidden = !(health && health.needs_setup) || mode === 'invite' || mode === 'reset';
+    el('authSwitch').textContent = mode === 'setup' ? 'I already have an account' : 'First time here? Create the owner account';
+    el('authForgot').hidden = mode !== 'signin';
+  }
+  C.openSignIn = function () {
+    if (!available) { U.toast('Sign-in needs the RoomCraft server. Open the app from its web address.', 'warn'); return; }
+    setAuthMode(health && health.needs_setup ? 'setup' : 'signin');
+    el('dlgAuth').showModal();
+    setTimeout(function () { (authMode === 'setup' ? el('authName') : el('authEmail')).focus(); }, 30);
+  };
+  function openJoin(tok) {
+    call('GET', 'join', undefined, '&t=' + encodeURIComponent(tok)).then(function (info) {
+      if (me) { U.toast('Sign out first to use this link.', 'warn'); return; }
+      setAuthMode(info.kind === 'reset' ? 'reset' : 'invite', info);
+      el('dlgAuth').dataset.token = tok;
+      el('dlgAuth').showModal();
+      setTimeout(function () { (info.kind === 'invite' ? el('authName') : el('authPass')).focus(); }, 30);
+    }, function (err) { U.toast(err.message || 'This link could not be used', 'warn'); });
+  }
+  function submitAuth(e) {
+    e.preventDefault();
+    var b = { password: el('authPass').value }, route;
+    if (authMode === 'signin') { route = 'login'; b.email = el('authEmail').value.trim(); }
+    else if (authMode === 'setup') { route = 'setup'; b.email = el('authEmail').value.trim(); b.name = el('authName').value.trim(); b.studio = el('authStudio').value.trim(); b.code = el('authCode').value.trim(); }
+    else { route = 'join'; b.t = el('dlgAuth').dataset.token; b.name = el('authName').value.trim(); }
+    el('authSubmit').disabled = true; el('authErr').hidden = true;
+    call('POST', route, b).then(function (data) {
+      el('dlgAuth').close(); delete el('dlgAuth').dataset.token;
+      if (health) health.needs_setup = false;
+      U.toast('Signed in as ' + data.user.name);
+      return begin(data);
+    }, function (err) {
+      el('authErr').textContent = err.offline ? 'Could not reach the server. Check your connection.' : err.message || 'That did not work';
+      el('authErr').hidden = false;
+    }).then(function () { el('authSubmit').disabled = false; });
+  }
+
+  /* ---------- account menu ---------- */
+  function initials(n) { return String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0].toUpperCase(); }).join(''); }
+  function paintAccount() {
+    var btn = el('btnAccount');
+    if (!btn) return;
+    btn.hidden = !available;
+    if (me) {
+      el('accountLabel').textContent = initials(me.user.name);
+      btn.classList.add('is-in'); btn.title = me.user.name + ', ' + me.studio.name;
+      el('acctName').textContent = me.user.name; el('acctEmail').textContent = me.user.email; el('acctStudio').textContent = me.studio.name + (me.user.role === 'owner' ? ', owner' : ', designer');
+    } else {
+      el('accountLabel').textContent = 'Sign in';
+      btn.classList.remove('is-in'); btn.title = 'Sign in to sync your homes';
+    }
+  }
+  function toggleMenu(open) {
+    var m = el('accountMenu');
+    if (open == null) open = m.hidden;
+    m.hidden = !open; el('btnAccount').setAttribute('aria-expanded', String(open));
+  }
+
+  /* ---------- team: invites and sign-in links ---------- */
+  function fmtDate(t) { return t ? new Date(t * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'never'; }
+  function showLink(link, what) {
+    el('teamLinkWhat').textContent = what;
+    el('teamLink').value = link; el('teamLinkBox').hidden = false;
+    el('teamLink').focus(); el('teamLink').select();
+  }
+  function renderTeam() {
+    el('teamList').innerHTML = '<p class="muted">Loading...</p>';
+    return call('GET', 'team').then(function (t) {
+      var rows = t.users.map(function (u) {
+        var self = u.id === me.user.id;
+        return '<li class="team-row' + (u.active ? '' : ' is-off') + '"><div><strong>' + U.esc(u.name) + (self ? ' (you)' : '') + '</strong><small>' + U.esc(u.email) + ' · ' + (u.role === 'owner' ? 'Owner' : 'Designer') + (u.active ? ' · last sign-in ' + fmtDate(u.last_login) : ' · removed') + '</small></div>' +
+          (self ? '' : '<div class="team-acts"><button class="btn btn-sm" type="button" data-tact="reset" data-id="' + u.id + '">' + (u.active ? 'Sign-in link' : 'Restore') + '</button>' + (u.active ? '<button class="btn btn-sm btn-ghost danger" type="button" data-tact="remove" data-id="' + u.id + '">Remove</button>' : '') + '</div>') + '</li>';
+      });
+      t.invites.forEach(function (i) {
+        rows.push('<li class="team-row is-pending"><div><strong>' + U.esc(i.name || i.email) + '</strong><small>' + U.esc(i.email) + ' · invited, link expires ' + fmtDate(i.expires) + '</small></div><div class="team-acts"><button class="btn btn-sm btn-ghost" type="button" data-tact="revoke" data-id="' + U.esc(i.id) + '">Cancel invite</button></div></li>');
+      });
+      el('teamList').innerHTML = '<ul class="team-list">' + rows.join('') + '</ul>';
+    }, function (err) { el('teamList').innerHTML = '<p class="warn-text">' + U.esc(err.message) + '</p>'; });
+  }
+  C.openTeam = function () {
+    el('teamLinkBox').hidden = true; el('teamEmail').value = ''; el('teamName').value = '';
+    el('dlgTeam').showModal();
+    renderTeam();
+  };
+  function teamAct(e) {
+    var b = e.target.closest('[data-tact]'); if (!b) return;
+    var a = b.getAttribute('data-tact'), id = b.getAttribute('data-id');
+    if (a === 'reset') call('POST', 'team/reset-link', { user_id: Number(id) }).then(function (r) { showLink(r.link, 'Sign-in link. It lets this person set a new password and works once, for 7 days.'); renderTeam(); }, function (err) { U.toast(err.message, 'warn'); });
+    if (a === 'remove') U.confirm('Remove this designer?', 'They are signed out everywhere and can no longer open your homes. Their work stays in your account.', 'Remove').then(function (ok) { if (ok) call('POST', 'team/remove', { user_id: Number(id) }).then(renderTeam, function (err) { U.toast(err.message, 'warn'); }); });
+    if (a === 'revoke') call('POST', 'invite/revoke', { id: id }).then(renderTeam, function (err) { U.toast(err.message, 'warn'); });
+  }
+  function invite(e) {
+    e.preventDefault();
+    call('POST', 'invite', { email: el('teamEmail').value.trim(), name: el('teamName').value.trim() }).then(function (r) {
+      showLink(r.link, 'Invite link for ' + el('teamEmail').value.trim() + '. Email is not set up yet, so copy this and send it yourself. It works once, for 7 days.');
+      el('teamEmail').value = ''; el('teamName').value = '';
+      renderTeam();
+    }, function (err) { U.toast(err.message, 'warn'); });
+  }
+
+  function changePassword(e) {
+    e.preventDefault();
+    call('POST', 'password', { current: el('pwCurrent').value, password: el('pwNew').value }).then(function () {
+      el('dlgPassword').close(); U.toast('Password changed. Other devices were signed out.');
+    }, function (err) { el('pwErr').textContent = err.message; el('pwErr').hidden = false; });
+  }
+
+  /* ---------- storage line on the Homes screen ---------- */
+  C.storageNote = function (count) {
+    if (!me) return null;
+    var pending = st ? Object.keys(st.dirty).length : 0;
+    return count + (count === 1 ? ' home' : ' homes') + ' in ' + me.studio.name + '. ' +
+      (state === 'offline' ? 'You are offline; ' + pending + ' change' + (pending === 1 ? '' : 's') + ' will sync when you reconnect.' : 'Saved to your account and kept in this browser for offline use.');
+  };
+
+  /* ---------- start ---------- */
+  C.init = function () {
+    RC.db.onWrite(onWrite);
+    el('btnAccount').addEventListener('click', function (e) { e.stopPropagation(); if (!me) { C.openSignIn(); return; } toggleMenu(); });
+    document.addEventListener('click', function (e) { if (!e.target.closest('#accountMenu')) toggleMenu(false); });
+    el('accountMenu').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-acct]'); if (!b) return;
+      toggleMenu(false);
+      var a = b.getAttribute('data-acct');
+      if (a === 'sync') C.sync().then(function () { if (state === 'idle') U.toast('Everything is synced'); });
+      if (a === 'team') C.openTeam();
+      if (a === 'password') { el('pwCurrent').value = ''; el('pwNew').value = ''; el('pwErr').hidden = true; el('dlgPassword').showModal(); }
+      if (a === 'signout') C.signOut();
+    });
+    el('authForm').addEventListener('submit', submitAuth);
+    el('authSwitch').addEventListener('click', function () { setAuthMode(authMode === 'setup' ? 'signin' : 'setup'); });
+    el('authForgot').addEventListener('click', function () { U.toast('Ask your studio owner for a sign-in link. Password reset by email comes later.'); });
+    el('teamForm').addEventListener('submit', invite);
+    el('teamList').addEventListener('click', teamAct);
+    el('teamCopy').addEventListener('click', function () {
+      var v = el('teamLink').value;
+      (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(function () { U.toast('Link copied'); }, function () { el('teamLink').select(); document.execCommand('copy'); U.toast('Link copied'); });
+    });
+    el('pwForm').addEventListener('submit', changePassword);
+    window.addEventListener('online', function () { if (me) C.sync(); });
+    document.addEventListener('visibilitychange', function () { if (me && document.visibilityState === 'visible') soon(300); });
+    setInterval(function () { if (me && document.visibilityState === 'visible') C.sync(); }, 45000);
+
+    if (location.protocol === 'file:') return Promise.resolve();
+    return call('GET', 'health').then(function (h) {
+      if (!h || h.ok !== true) throw new Error('no server');
+      health = h; available = true; paintAccount();
+      return call('GET', 'me').then(function (data) {
+        if (!data.user) { var e401 = new Error('signed out'); e401.status = 401; throw e401; }
+        return adopt(data).then(function (r) { if (r === 'reload') { location.reload(); return; } signedIn(data); return C.sync(); });
+      }, function (err) {
+        if (err.status !== 401) throw err;
+        return RC.db.getMeta('cloud').then(function (old) {
+          /* this browser was signed in before: keep its copy and ask to sign in again */
+          if (old && old.user) { st = old; me = null; paintAccount(); var s = el('saveState'); if (s) { s.querySelector('.txt').textContent = 'Signed out, sign in to sync'; s.className = 'save-state warn'; } }
+        });
+      });
+    }).catch(function () { /* no server here (local preview): the app works on its own */ paintAccount(); })
+      .then(function () { if (joinToken) { var t = joinToken; joinToken = null; openJoin(t); } });
+  };
+})();

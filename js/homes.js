@@ -91,7 +91,8 @@
       RC.db.estimate().then(function (e) {
         var mem = RC.db.mode === 'memory';
         var n = cache.length + (cache.length === 1 ? ' home' : ' homes');
-        el('homesStorage').textContent = mem ? 'This browser is not letting RoomCraft save (often a private window). Export your homes before you close this tab.' :
+        var cloudNote = RC.cloud && RC.cloud.storageNote(cache.length);
+        el('homesStorage').textContent = cloudNote ? cloudNote : mem ? 'This browser is not letting RoomCraft save (often a private window). Export your homes before you close this tab.' :
           n + ' saved in this browser' + (e && e.usage ? ', using ' + (e.usage / 1048576).toFixed(1) + ' MB' : '') + '. Back up all homes from the Project menu to keep a copy elsewhere.';
         el('homesStorage').classList.toggle('warn', mem);
       });

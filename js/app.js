@@ -211,6 +211,7 @@
     RC.dashboard.init();
     RC.homes.init();
     RC.catalogs.init();
+    if (RC.cloud) RC.cloud.init();
 
     renderCatalogFilters(); renderCatalog(); renderAll('init');
     store.subscribe(function (s, reason) { renderAll(reason); });

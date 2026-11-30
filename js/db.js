@@ -1,6 +1,6 @@
 /* RoomCraft AI: storage adapter. One place that knows where data lives.
    Today it is the browser's IndexedDB (homes, shared library, photos as files).
-   A server backend later only needs to provide the same functions. */
+   When you sign in, RC.cloud listens to every write here and syncs it to your account. */
 (function () {
   'use strict';
   var RC = (window.RC = window.RC || {});
@@ -12,6 +12,10 @@
   function done(t) { return new Promise(function (res, rej) { t.oncomplete = function () { res(); }; t.onerror = t.onabort = function () { rej(t.error); }; }); }
 
   var D = (RC.db = { mode: 'none' });
+  /* writes made by sync itself pass quiet=true, so they are not sent back to the server */
+  var watchers = [];
+  D.onWrite = function (fn) { watchers.push(fn); };
+  function changed(kind, id, quiet) { if (!quiet) watchers.forEach(function (fn) { try { fn(kind, id); } catch (e) { /* ignore */ } }); }
 
   D.open = function () {
     return new Promise(function (resolve) {
@@ -39,21 +43,31 @@
     if (memory) return Promise.resolve(memory.homes[id] ? JSON.parse(memory.homes[id]) : null);
     return req(tx('homes').get(id)).then(function (h) { return h || null; });
   };
-  D.putHome = function (home) {
-    if (memory) { memory.homes[home.id] = JSON.stringify(home); return Promise.resolve(); }
-    var t = db.transaction('homes', 'readwrite'); t.objectStore('homes').put(JSON.parse(JSON.stringify(home))); return done(t);
+  D.putHome = function (home, quiet) {
+    if (memory) { memory.homes[home.id] = JSON.stringify(home); changed('home', home.id, quiet); return Promise.resolve(); }
+    var t = db.transaction('homes', 'readwrite'); t.objectStore('homes').put(JSON.parse(JSON.stringify(home)));
+    return done(t).then(function () { changed('home', home.id, quiet); });
   };
-  D.deleteHome = function (id) {
-    if (memory) { delete memory.homes[id]; return Promise.resolve(); }
-    var t = db.transaction('homes', 'readwrite'); t.objectStore('homes').delete(id); return done(t);
+  D.deleteHome = function (id, quiet) {
+    if (memory) { delete memory.homes[id]; changed('home', id, quiet); return Promise.resolve(); }
+    var t = db.transaction('homes', 'readwrite'); t.objectStore('homes').delete(id);
+    return done(t).then(function () { changed('home', id, quiet); });
   };
   D.getMeta = function (key) {
     if (memory) return Promise.resolve(memory.meta[key] == null ? null : JSON.parse(memory.meta[key]));
     return req(tx('meta').get(key)).then(function (v) { return v == null ? null : v; });
   };
-  D.setMeta = function (key, val) {
-    if (memory) { memory.meta[key] = JSON.stringify(val); return Promise.resolve(); }
-    var t = db.transaction('meta', 'readwrite'); t.objectStore('meta').put(JSON.parse(JSON.stringify(val)), key); return done(t);
+  D.setMeta = function (key, val, quiet) {
+    if (memory) { memory.meta[key] = JSON.stringify(val); changed('meta', key, quiet); return Promise.resolve(); }
+    var t = db.transaction('meta', 'readwrite'); t.objectStore('meta').put(JSON.parse(JSON.stringify(val)), key);
+    return done(t).then(function () { changed('meta', key, quiet); });
+  };
+  /* sign out: forget every home, the library, and photos in this browser */
+  D.wipe = function () {
+    if (memory) { memory.homes = {}; memory.meta = {}; memory.media = {}; return Promise.resolve(); }
+    var t = db.transaction(['homes', 'meta', 'media'], 'readwrite');
+    t.objectStore('homes').clear(); t.objectStore('meta').clear(); t.objectStore('media').clear();
+    return done(t);
   };
 
   /* ---------- photos, stored as files and referenced as "idb:<id>" ---------- */
@@ -62,6 +76,13 @@
     var id = 'md_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
     var rec = { id: id, type: blob.type || 'image/jpeg', size: blob.size, blob: blob, added: Date.now() };
     urls[id] = URL.createObjectURL(blob);
+    if (memory) { memory.media[id] = rec; return Promise.resolve(id); }
+    var t = db.transaction('media', 'readwrite'); t.objectStore('media').put(rec);
+    return done(t).then(function () { return id; });
+  };
+  /* a photo downloaded from your account keeps the id it has everywhere else */
+  D.putMediaAs = function (id, blob) {
+    var rec = { id: id, type: blob.type || 'image/jpeg', size: blob.size, blob: blob, added: Date.now() };
     if (memory) { memory.media[id] = rec; return Promise.resolve(id); }
     var t = db.transaction('media', 'readwrite'); t.objectStore('media').put(rec);
     return done(t).then(function () { return id; });
