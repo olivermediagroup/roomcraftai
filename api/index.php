@@ -29,6 +29,7 @@ try {
     case 'POST invite/revoke': route_invite_revoke(); break;
     case 'POST team/reset-link': route_reset_link(); break;
     case 'POST team/remove': route_team_remove(); break;
+    case 'POST team/role': route_team_role(); break;
     case 'GET join': route_join_info(); break;
     case 'POST join': route_join(); break;
     case 'GET sync': route_sync(); break;
@@ -171,6 +172,24 @@ function route_team_remove(): void {
   rc_q('UPDATE rc_users SET active = 0 WHERE id = ?', [$id]);
   rc_q('DELETE FROM rc_sessions WHERE user_id = ?', [$id]);
   rc_json(['ok' => true]);
+}
+
+/* owners can promote designers and step down, but a studio always keeps at least one active owner */
+function route_team_role(): void {
+  $u = rc_need_owner(); $b = rc_body();
+  $id = (int)($b['user_id'] ?? 0);
+  $role = (string)($b['role'] ?? '');
+  if (!in_array($role, ['owner', 'designer'], true)) rc_fail(400, 'bad_role', 'Unknown role.');
+  $db = rc_db(); $db->beginTransaction();
+  $t = rc_one('SELECT id, role, active FROM rc_users WHERE id = ? AND studio_id = ? FOR UPDATE', [$id, $u['studio_id']]);
+  if (!$t || !(int)$t['active']) { $db->rollBack(); rc_fail(404, 'not_found', 'That person is not on your team.'); }
+  if ($t['role'] === 'owner' && $role === 'designer') {
+    $owners = (int)rc_q("SELECT COUNT(*) FROM rc_users WHERE studio_id = ? AND role = 'owner' AND active = 1 FOR UPDATE", [$u['studio_id']])->fetchColumn();
+    if ($owners < 2) { $db->rollBack(); rc_fail(409, 'last_owner', 'Make someone else an owner first. A studio always needs at least one owner.'); }
+  }
+  rc_q('UPDATE rc_users SET role = ? WHERE id = ?', [$role, $id]);
+  $db->commit();
+  rc_json(['ok' => true, 'self' => $id === $u['id']]);
 }
 
 function find_token(string $tok): ?array {

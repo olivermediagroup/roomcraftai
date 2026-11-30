@@ -39,6 +39,7 @@ RoomCraft includes a small PHP API in `api/` that runs on the same xCloud site. 
 
 - **First account.** The first person to sign in creates the studio owner account. This needs the one-time setup code stored in the site's `.env` file (`RC_SETUP_CODE`). After that, the code does nothing.
 - **Designers.** The owner opens **Team and invites** from the account menu, enters a designer's email, and copies the invite link. Email is not set up yet, so the link is shown on screen to send yourself. Links work once and expire after 7 days.
+- **Owners.** A studio can have several owners. In Team and invites, use **Make owner** or **Make designer** next to a person. To hand the studio over, make the new person an owner, then step down. The server never lets the last owner be demoted.
 - **Forgot password.** The owner creates a sign-in link for that person from Team and invites. Self-serve reset by email comes when an email sender is added.
 - **Sync.** Homes, catalogs, palettes, and photos save to the account and stay in the browser as an offline copy. Changes made offline sync when the connection returns. If the same home is changed in two places, the later save is kept as a separate "(conflict copy)" home, so nothing is lost.
 - **Sign out** removes the browser's copy. The account keeps everything.

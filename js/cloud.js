@@ -410,7 +410,8 @@
       var rows = t.users.map(function (u) {
         var self = u.id === me.user.id;
         return '<li class="team-row' + (u.active ? '' : ' is-off') + '"><div><strong>' + U.esc(u.name) + (self ? ' (you)' : '') + '</strong><small>' + U.esc(u.email) + ' · ' + (u.role === 'owner' ? 'Owner' : 'Designer') + (u.active ? ' · last sign-in ' + fmtDate(u.last_login) : ' · removed') + '</small></div>' +
-          (self ? '' : '<div class="team-acts"><button class="btn btn-sm" type="button" data-tact="reset" data-id="' + u.id + '">' + (u.active ? 'Sign-in link' : 'Restore') + '</button>' + (u.active ? '<button class="btn btn-sm btn-ghost danger" type="button" data-tact="remove" data-id="' + u.id + '">Remove</button>' : '') + '</div>') + '</li>';
+          '<div class="team-acts">' + (u.active ? '<button class="btn btn-sm btn-ghost" type="button" data-tact="role" data-role="' + (u.role === 'owner' ? 'designer' : 'owner') + '" data-id="' + u.id + '">' + (u.role === 'owner' ? (self ? 'Step down to designer' : 'Make designer') : 'Make owner') + '</button>' : '') +
+          (self ? '' : '<button class="btn btn-sm" type="button" data-tact="reset" data-id="' + u.id + '">' + (u.active ? 'Sign-in link' : 'Restore') + '</button>' + (u.active ? '<button class="btn btn-sm btn-ghost danger" type="button" data-tact="remove" data-id="' + u.id + '">Remove</button>' : '')) + '</div></li>';
       });
       t.invites.forEach(function (i) {
         rows.push('<li class="team-row is-pending"><div><strong>' + U.esc(i.name || i.email) + '</strong><small>' + U.esc(i.email) + ' · invited, link expires ' + fmtDate(i.expires) + '</small></div><div class="team-acts"><button class="btn btn-sm btn-ghost" type="button" data-tact="revoke" data-id="' + U.esc(i.id) + '">Cancel invite</button></div></li>');
@@ -428,6 +429,19 @@
     var a = b.getAttribute('data-tact'), id = b.getAttribute('data-id');
     if (a === 'reset') call('POST', 'team/reset-link', { user_id: Number(id) }).then(function (r) { showLink(r.link, 'Sign-in link. It lets this person set a new password and works once, for 7 days.'); renderTeam(); }, function (err) { U.toast(err.message, 'warn'); });
     if (a === 'remove') U.confirm('Remove this designer?', 'They are signed out everywhere and can no longer open your homes. Their work stays in your account.', 'Remove').then(function (ok) { if (ok) call('POST', 'team/remove', { user_id: Number(id) }).then(renderTeam, function (err) { U.toast(err.message, 'warn'); }); });
+    if (a === 'role') {
+      var role = b.getAttribute('data-role'), self = Number(id) === me.user.id;
+      var ask = role === 'owner' ? U.confirm('Make this person an owner?', 'Owners can invite and remove designers, create sign-in links, and change roles, including yours.', 'Make owner')
+        : U.confirm(self ? 'Step down to designer?' : 'Make this owner a designer?', self ? 'You keep working on every home, but you can no longer manage the team.' : 'They keep working on every home, but can no longer manage the team.', self ? 'Step down' : 'Make designer');
+      ask.then(function (ok) {
+        if (!ok) return;
+        call('POST', 'team/role', { user_id: Number(id), role: role }).then(function (r) {
+          if (!r.self) { renderTeam(); U.toast(role === 'owner' ? 'They are now an owner' : 'They are now a designer'); return; }
+          me.user.role = role; signedIn(me);
+          el('dlgTeam').close(); U.toast('You are now a designer on this studio');
+        }, function (err) { U.toast(err.message, 'warn'); });
+      });
+    }
     if (a === 'revoke') call('POST', 'invite/revoke', { id: id }).then(renderTeam, function (err) { U.toast(err.message, 'warn'); });
   }
   function invite(e) {
