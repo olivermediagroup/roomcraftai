@@ -26,6 +26,13 @@
 
   C.on = function () { return !!me; };
   C.user = function () { return me; };
+  /* who a home belongs to: { name, mine, shared: [names] }. A home made here and not yet sent counts as yours. */
+  C.who = function (id) {
+    if (!me || !st) return null;
+    var w = st.who && st.who[id], you = me.user;
+    if (!w) return { name: you.name, mine: true, shared: [] };
+    return { name: w.by === you.id ? you.name : (w.name || 'Removed designer'), mine: w.by === you.id, shared: w.shared || [] };
+  };
 
   /* ---------- talking to the server ---------- */
   function call(method, route, body, extra) {
@@ -140,6 +147,7 @@
           return takeHome(h);
         });
       });
+      if (r.who) st.who = r.who;
       return jobs.then(function () { return dropUnshared(r.ids); }).then(function () {
         if (!r.library || r.library.rev <= st.lib) return;
         if (st.libDirty) return mergeLibrary(r.library);
@@ -494,6 +502,7 @@
     b.disabled = true;
     call('POST', 'home/access', { id: shareId, user_id: Number(b.getAttribute('data-share')), access: b.checked }).then(function () {
       U.toast(b.checked ? 'Shared' : 'No longer shared');
+      C.sync();
     }, function (err) { b.checked = !b.checked; U.toast(err.message, 'warn'); }).then(function () { b.disabled = false; });
   }
 
