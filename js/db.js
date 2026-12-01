@@ -17,8 +17,12 @@
   D.onWrite = function (fn) { watchers.push(fn); };
   function changed(kind, id, quiet) { if (!quiet) watchers.forEach(function (fn) { try { fn(kind, id); } catch (e) { /* ignore */ } }); }
 
+  /* the demo runs in memory only: nothing is read from or written to this browser */
+  D.demo = false;
   D.open = function () {
     return new Promise(function (resolve) {
+      if (D.demo && !memory) useMemory();
+      if (db || memory) { resolve(D.mode); return; }
       if (!window.indexedDB) { useMemory(); resolve(D.mode); return; }
       var r;
       try { r = indexedDB.open(DB_NAME, DB_VERSION); } catch (e) { useMemory(); resolve(D.mode); return; }

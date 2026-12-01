@@ -192,13 +192,18 @@
   /* ---------- init ---------- */
   app.init = function () {
     var first = app.readHash();
-    store.boot(first.home).then(function () { start(first); }).catch(function (err) {
+    /* the sign-in wall comes first: no saved data is opened until you are signed in, working offline on
+       your own signed-in copy, or exploring the in-memory demo */
+    RC.cloud.bindGate();
+    RC.cloud.gate().then(function (g) {
+      return store.boot(first.home).then(function () { start(first, g); });
+    }).catch(function (err) {
       document.body.classList.add('is-ready');
       U.toast('RoomCraft could not open its saved data in this browser', 'warn');
       if (window.console) console.error(err);
     });
   };
-  function start(first) {
+  function start(first, gate) {
     store.updateHistoryButtons();
 
     RC.planner.init();
@@ -211,7 +216,7 @@
     RC.dashboard.init();
     RC.homes.init();
     RC.catalogs.init();
-    if (RC.cloud) RC.cloud.init();
+    RC.cloud.init(gate);
 
     renderCatalogFilters(); renderCatalog(); renderAll('init');
     store.subscribe(function (s, reason) { renderAll(reason); });

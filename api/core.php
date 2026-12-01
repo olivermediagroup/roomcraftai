@@ -88,7 +88,11 @@ function rc_one(string $sql, array $args = []): ?array { $r = rc_q($sql, $args)-
 function rc_migrate(PDO $pdo): void {
   $pdo->exec("CREATE TABLE IF NOT EXISTS rc_meta (k VARCHAR(40) PRIMARY KEY, v TEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $ver = (int)($pdo->query("SELECT v FROM rc_meta WHERE k='schema'")->fetchColumn() ?: 0);
-  if ($ver >= 1) return;
+  if ($ver >= 2) return;
+  if ($ver < 1) rc_migrate_v1($pdo);
+  rc_migrate_v2($pdo);
+}
+function rc_migrate_v1(PDO $pdo): void {
   $pdo->exec("CREATE TABLE IF NOT EXISTS rc_studios (
     id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(120) NOT NULL, seq BIGINT NOT NULL DEFAULT 0, created INT NOT NULL
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
@@ -122,6 +126,23 @@ function rc_migrate(PDO $pdo): void {
     PRIMARY KEY (studio_id, id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $pdo->exec("REPLACE INTO rc_meta (k, v) VALUES ('schema', '1')");
+}
+/* v2: every home has a creator, and per-home access rows say who else may open it.
+   Owners see every home in the studio; designers see homes they created or were given;
+   clients (portal, coming next) will see only homes they are invited to. */
+function rc_migrate_v2(PDO $pdo): void {
+  $cols = $pdo->query("SHOW COLUMNS FROM rc_homes LIKE 'created_by'")->fetchAll();
+  if (!$cols) {
+    $pdo->exec("ALTER TABLE rc_homes ADD COLUMN created_by INT NOT NULL DEFAULT 0, ADD KEY studio_creator (studio_id, created_by)");
+    /* homes saved before this change belong to whoever saved them last (today, the owner) */
+    $pdo->exec("UPDATE rc_homes SET created_by = updated_by WHERE created_by = 0");
+  }
+  $pdo->exec("CREATE TABLE IF NOT EXISTS rc_home_access (
+    studio_id INT NOT NULL, home_id VARCHAR(64) NOT NULL, user_id INT NOT NULL, role VARCHAR(20) NOT NULL DEFAULT 'designer',
+    added INT NOT NULL, added_by INT NOT NULL,
+    PRIMARY KEY (studio_id, home_id, user_id), KEY (user_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $pdo->exec("REPLACE INTO rc_meta (k, v) VALUES ('schema', '2')");
 }
 
 /* ---------- hashing and tokens ---------- */
@@ -184,6 +205,8 @@ function rc_user(): ?array {
   return $u;
 }
 function rc_need_user(): array { $u = rc_user(); if (!$u) rc_fail(401, 'signed_out', 'Please sign in.'); return $u; }
+/* designers and owners; clients only ever read the homes they were invited to */
+function rc_need_member(): array { $u = rc_need_user(); if (!in_array($u['role'], ['owner', 'designer'], true)) rc_fail(403, 'not_allowed', 'Your account can only view the homes shared with you.'); return $u; }
 function rc_need_owner(): array { $u = rc_need_user(); if ($u['role'] !== 'owner') rc_fail(403, 'not_allowed', 'Only the studio owner can do that.'); return $u; }
 
 function rc_public_user(array $u): array { return ['id' => (int)$u['id'], 'email' => $u['email'], 'name' => $u['name'], 'role' => $u['role']]; }
@@ -191,6 +214,18 @@ function rc_valid_email(string $e): bool { return (bool)filter_var($e, FILTER_VA
 function rc_check_password(string $p): void {
   if (mb_strlen($p) < 10) rc_fail(400, 'weak_password', 'Use at least 10 characters for your password.');
   if (strlen($p) > 200) rc_fail(400, 'weak_password', 'That password is too long.');
+}
+/* which homes a person may open. Returns a SQL condition on rc_homes aliased h, plus its arguments. */
+function rc_home_scope(array $u): array {
+  if ($u['role'] === 'owner') return ['h.studio_id = ?', [$u['studio_id']]];
+  $mine = $u['role'] === 'client' ? '0 = 1' : 'h.created_by = ?';
+  $args = $u['role'] === 'client' ? [] : [$u['id']];
+  return ["h.studio_id = ? AND ($mine OR EXISTS (SELECT 1 FROM rc_home_access a WHERE a.studio_id = h.studio_id AND a.home_id = h.id AND a.user_id = ?))",
+    array_merge([$u['studio_id']], $args, [$u['id']])];
+}
+function rc_can_open(array $u, string $id): bool {
+  [$where, $args] = rc_home_scope($u);
+  return (bool)rc_one("SELECT 1 AS ok FROM rc_homes h WHERE $where AND h.id = ?", array_merge($args, [$id]));
 }
 function rc_next_seq(int $studio): int {
   rc_q('UPDATE rc_studios SET seq = LAST_INSERT_ID(seq + 1) WHERE id = ?', [$studio]);

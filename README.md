@@ -35,7 +35,12 @@ To test on a phone, run the server, connect the phone to the same Wi-Fi, and ope
 
 ## Accounts and sync (your own server)
 
-RoomCraft includes a small PHP API in `api/` that runs on the same xCloud site. When the app is opened from its web address, a **Sign in** button appears in the top bar.
+RoomCraft includes a small PHP API in `api/` that runs on the same xCloud site. The app sits behind a sign-in wall: nothing opens until you sign in, and the server only returns the homes your account may open.
+
+- **Who sees what.** Owners see every home in the studio. Designers see the homes they created plus homes an owner shares with them (Share button on a home card). Catalogs and palettes are shared by the whole studio. A `client` role is reserved for the client portal: clients will see only the homes they are invited to, read only.
+- **Demo.** "Explore the demo" on the sign-in screen opens a sample home in memory only. Nothing is read from or saved to the browser.
+- **Moving browser-only homes.** Homes created before the sign-in wall (kept only in a browser) are sent to your account the first time you sign in from that browser.
+- **Offline.** A browser that was signed in before can keep working on its own copy when the server is out of reach; changes sync when it reconnects. Signing out clears the browser's copy.
 
 - **First account.** The first person to sign in creates the studio owner account. This needs the one-time setup code stored in the site's `.env` file (`RC_SETUP_CODE`). After that, the code does nothing.
 - **Designers.** The owner opens **Team and invites** from the account menu, enters a designer's email, and copies the invite link. Email is not set up yet, so the link is shown on screen to send yourself. Links work once and expire after 7 days.
@@ -43,9 +48,9 @@ RoomCraft includes a small PHP API in `api/` that runs on the same xCloud site. 
 - **Forgot password.** The owner creates a sign-in link for that person from Team and invites. Self-serve reset by email comes when an email sender is added.
 - **Sync.** Homes, catalogs, palettes, and photos save to the account and stay in the browser as an offline copy. Changes made offline sync when the connection returns. If the same home is changed in two places, the later save is kept as a separate "(conflict copy)" home, so nothing is lost.
 - **Sign out** removes the browser's copy. The account keeps everything.
-- **Security.** Passwords are hashed, sessions are random tokens stored only as keyed hashes, cookies are HttpOnly and SameSite, sign-in and link attempts are rate limited, and every home, library, and photo request is checked against the signed-in designer's studio on the server.
+- **Security.** Passwords are hashed, sessions are random tokens stored only as keyed hashes, cookies are HttpOnly and SameSite, sign-in and link attempts are rate limited, and every home, library, and photo request is checked against the signed-in person's studio on the server, and every home request against the homes that person may open (owner, creator, or shared).
 
-Server settings live in the site's `.env` (never in this repo): `RC_DB_HOST`, `RC_DB_NAME`, `RC_DB_USER`, `RC_DB_PASS`, `RC_APP_KEY` (64 random hex characters), `RC_SETUP_CODE`, and optionally `RC_PUBLIC_URL` once the app has its own domain. Opened from a file or a plain static server, the app runs on its own without sign-in, as before.
+Server settings live in the site's `.env` (never in this repo): `RC_DB_HOST`, `RC_DB_NAME`, `RC_DB_USER`, `RC_DB_PASS`, `RC_APP_KEY` (64 random hex characters), `RC_SETUP_CODE`, and optionally `RC_PUBLIC_URL` once the app has its own domain. Opened from a file or a plain static server, only the demo is available.
 
 ## Homes, backups, and resetting
 
