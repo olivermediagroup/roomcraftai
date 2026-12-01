@@ -69,6 +69,7 @@
       '</button>' +
       '<div class="hcard-acts">' +
         '<button class="iconbtn xs" data-hact="details" title="Home details" aria-label="Details for ' + U.esc(info.name) + '"><svg class="ic"><use href="#i-pen"/></svg></button>' +
+ (RC.cloud && RC.cloud.on() ? '<button class="iconbtn xs owner-only" data-hact="share" title="Share with designers" aria-label="Share ' + U.esc(info.name) + '"><svg class="ic"><use href="#i-team"/></svg></button>' : '') +
         '<button class="iconbtn xs" data-hact="dup" title="Duplicate as a new home" aria-label="Duplicate ' + U.esc(info.name) + '"><svg class="ic"><use href="#i-copy"/></svg></button>' +
         '<button class="iconbtn xs" data-hact="export" title="Export this home (file)" aria-label="Export ' + U.esc(info.name) + '"><svg class="ic"><use href="#i-download"/></svg></button>' +
         '<button class="iconbtn xs" data-hact="archive" title="' + (arch ? 'Restore from archive' : 'Archive') + '" aria-label="' + (arch ? 'Restore ' : 'Archive ') + U.esc(info.name) + '"><svg class="ic"><use href="#i-archive"/></svg></button>' +
@@ -92,7 +93,7 @@
         var mem = RC.db.mode === 'memory';
         var n = cache.length + (cache.length === 1 ? ' home' : ' homes');
         var cloudNote = RC.cloud && RC.cloud.storageNote(cache.length);
-        el('homesStorage').textContent = cloudNote ? cloudNote : mem ? 'This browser is not letting RoomCraft save (often a private window). Export your homes before you close this tab.' :
+        el('homesStorage').textContent = RC.db.demo ? 'You are exploring the demo. Nothing here is saved. Sign in to keep your work.' : cloudNote ? cloudNote : mem ? 'This browser is not letting RoomCraft save (often a private window). Export your homes before you close this tab.' :
           n + ' saved in this browser' + (e && e.usage ? ', using ' + (e.usage / 1048576).toFixed(1) + ' MB' : '') + '. Back up all homes from the Project menu to keep a copy elsewhere.';
         el('homesStorage').classList.toggle('warn', mem);
       });
@@ -173,6 +174,7 @@
     var h = cache.filter(function (x) { return x.id === id; })[0]; if (!h) return;
     var nm = h.info.name;
     if (kind === 'details') H.openDetails(id);
+    if (kind === 'share') RC.cloud.openShare(id, nm);
     if (kind === 'dup') store.duplicateHome(id).then(function () { U.toast(nm + ' duplicated'); H.render(); });
     if (kind === 'export') H.exportHome(id);
     if (kind === 'archive') {
@@ -180,7 +182,7 @@
       store.saveHomeInfo(id, { status: next }).then(function () { U.toast(next === 'Archived' ? nm + ' archived' : nm + ' restored'); H.render(); });
     }
     if (kind === 'del') {
-      U.confirm('Delete ' + nm + '?', 'This removes the home, all ' + h.rooms.length + (h.rooms.length === 1 ? ' room' : ' rooms') + ', its moodboard photos, budget, and design book from this browser. Export the home first if you might want it back.', 'Delete home').then(function (ok) {
+      U.confirm('Delete ' + nm + '?', 'This removes the home, all ' + h.rooms.length + (h.rooms.length === 1 ? ' room' : ' rooms') + ', its moodboard photos, budget, and design book from ' + (RC.cloud && RC.cloud.on() ? 'your account for everyone who can open it' : 'this browser') + '. Export the home first if you might want it back.', 'Delete home').then(function (ok) {
         if (!ok) return;
         store.deleteHome(id).then(function () { U.toast(nm + ' deleted'); H.render(); });
       });

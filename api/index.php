@@ -1,6 +1,8 @@
 <?php
 /* RoomCraft AI server API. One entry point: api/?r=<route>
-   Every home, library and photo request is scoped to the signed-in designer's studio. */
+   Nothing but health, sign-in and join links works without a session. Every home, library and photo
+   request is scoped to the signed-in person's studio, and homes further to the ones that person may open:
+   owners see every home, designers see homes they created or were given, clients only homes they are invited to. */
 declare(strict_types=1);
 define('RC_API', 1);
 require __DIR__ . '/core.php';
@@ -37,6 +39,8 @@ try {
     case 'GET sync': route_sync(); break;
     case 'PUT home': route_home_put(); break;
     case 'DELETE home': route_home_delete(); break;
+    case 'GET home/access': route_home_access(); break;
+    case 'POST home/access': route_home_access_set(); break;
     case 'PUT library': route_library_put(); break;
     case 'POST media/missing': route_media_missing(); break;
     case 'PUT media': route_media_put(); break;
@@ -243,21 +247,25 @@ function route_sync(): void {
   $u = rc_need_user();
   $since = max(0, (int)($_GET['since'] ?? 0));
   $cursor = (int)rc_q('SELECT seq FROM rc_studios WHERE id = ?', [$u['studio_id']])->fetchColumn();
-  $rows = rc_q('SELECT id, rev, seq, deleted, data, updated FROM rc_homes WHERE studio_id = ? AND seq > ? ORDER BY seq', [$u['studio_id'], $since])->fetchAll();
+  [$where, $args] = rc_home_scope($u);
+  $rows = rc_q("SELECT h.id, h.rev, h.seq, h.deleted, h.data, h.created_by FROM rc_homes h WHERE $where AND h.seq > ? ORDER BY h.seq", array_merge($args, [$since]))->fetchAll();
   $homes = [];
   foreach ($rows as $r) {
-    $homes[] = ['id' => $r['id'], 'rev' => (int)$r['rev'], 'deleted' => (bool)$r['deleted'], 'data' => $r['deleted'] ? null : json_decode($r['data'], true)];
+    $homes[] = ['id' => $r['id'], 'rev' => (int)$r['rev'], 'by' => (int)$r['created_by'], 'deleted' => (bool)$r['deleted'], 'data' => $r['deleted'] ? null : json_decode($r['data'], true)];
   }
-  $lib = rc_one('SELECT rev, seq, data FROM rc_library WHERE studio_id = ? AND seq > ?', [$u['studio_id'], $since]);
+  /* every home this person may open right now, so a browser can drop homes that were unshared */
+  $ids = array_column(rc_q("SELECT h.id FROM rc_homes h WHERE $where AND h.deleted = 0", $args)->fetchAll(), 'id');
+  $lib = $u['role'] === 'client' ? null : rc_one('SELECT rev, seq, data FROM rc_library WHERE studio_id = ? AND seq > ?', [$u['studio_id'], $since]);
   rc_json([
     'cursor' => $cursor,
     'homes' => $homes,
+    'ids' => $ids,
     'library' => $lib ? ['rev' => (int)$lib['rev'], 'data' => json_decode($lib['data'], true)] : null,
   ]);
 }
 /* save one home. base is the revision the browser last saw; a different one means someone else saved first */
 function route_home_put(): void {
-  $u = rc_need_user();
+  $u = rc_need_member();
   $id = home_id((string)($_GET['id'] ?? ''));
   $raw = file_get_contents('php://input');
   if (strlen($raw) > RC_MAX_HOME) rc_fail(413, 'too_big', 'This home is too large to save to the server.');
@@ -268,6 +276,7 @@ function route_home_put(): void {
   $base = (int)($b['base'] ?? 0);
   $db = rc_db(); $db->beginTransaction();
   $cur = rc_one('SELECT rev, deleted FROM rc_homes WHERE studio_id = ? AND id = ? FOR UPDATE', [$u['studio_id'], $id]);
+  if ($cur && !rc_can_open($u, $id)) { $db->rollBack(); rc_fail(404, 'not_found', 'Unknown home.'); }
   $curRev = $cur ? (int)$cur['rev'] : 0;
   if ($curRev !== $base && !($cur && (int)$cur['deleted'] && !empty($b['restore']))) {
     $db->rollBack();
@@ -278,24 +287,58 @@ function route_home_put(): void {
   $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
   $name = mb_substr((string)($data['info']['name'] ?? ''), 0, 200);
   if ($cur) rc_q('UPDATE rc_homes SET rev = ?, seq = ?, deleted = 0, name = ?, data = ?, updated = ?, updated_by = ? WHERE studio_id = ? AND id = ?', [$curRev + 1, $seq, $name, $json, time(), $u['id'], $u['studio_id'], $id]);
-  else rc_q('INSERT INTO rc_homes (studio_id, id, rev, seq, deleted, name, data, updated, updated_by) VALUES (?, ?, 1, ?, 0, ?, ?, ?, ?)', [$u['studio_id'], $id, $seq, $name, $json, time(), $u['id']]);
+  else rc_q('INSERT INTO rc_homes (studio_id, id, rev, seq, deleted, name, data, updated, updated_by, created_by) VALUES (?, ?, 1, ?, 0, ?, ?, ?, ?, ?)', [$u['studio_id'], $id, $seq, $name, $json, time(), $u['id'], $u['id']]);
   $db->commit();
   rc_json(['rev' => $curRev + 1, 'seq' => $seq]);
 }
 function route_home_delete(): void {
-  $u = rc_need_user();
+  $u = rc_need_member();
   $id = home_id((string)($_GET['id'] ?? ''));
   $db = rc_db(); $db->beginTransaction();
   $cur = rc_one('SELECT rev FROM rc_homes WHERE studio_id = ? AND id = ? FOR UPDATE', [$u['studio_id'], $id]);
-  if (!$cur) { $db->rollBack(); rc_json(['ok' => true, 'rev' => 0]); }
+  if (!$cur || !rc_can_open($u, $id)) { $db->rollBack(); rc_json(['ok' => true, 'rev' => 0]); }
   $seq = rc_next_seq($u['studio_id']);
   /* keep a tombstone so other browsers learn about the delete; the content goes */
   rc_q("UPDATE rc_homes SET rev = rev + 1, seq = ?, deleted = 1, data = '{}', updated = ?, updated_by = ? WHERE studio_id = ? AND id = ?", [$seq, time(), $u['id'], $u['studio_id'], $id]);
   $db->commit();
   rc_json(['ok' => true, 'rev' => (int)$cur['rev'] + 1]);
 }
+
+/* sharing: owners choose which designers can open a home besides the person who created it */
+function route_home_access(): void {
+  $u = rc_need_owner();
+  $id = home_id((string)($_GET['id'] ?? ''));
+  $h = rc_one('SELECT created_by FROM rc_homes WHERE studio_id = ? AND id = ? AND deleted = 0', [$u['studio_id'], $id]);
+  $given = [];
+  if ($h) foreach (rc_q('SELECT user_id FROM rc_home_access WHERE studio_id = ? AND home_id = ?', [$u['studio_id'], $id])->fetchAll() as $r) $given[(int)$r['user_id']] = 1;
+  $people = rc_q("SELECT id, name, email, role FROM rc_users WHERE studio_id = ? AND active = 1 AND role IN ('owner', 'designer') ORDER BY name", [$u['studio_id']])->fetchAll();
+  rc_json([
+    'saved' => (bool)$h,
+    'created_by' => $h ? (int)$h['created_by'] : $u['id'],
+    'people' => array_map(fn($p) => ['id' => (int)$p['id'], 'name' => $p['name'], 'email' => $p['email'], 'role' => $p['role'], 'access' => isset($given[(int)$p['id']])], $people),
+  ]);
+}
+function route_home_access_set(): void {
+  $u = rc_need_owner(); $b = rc_body();
+  $id = home_id((string)($b['id'] ?? ''));
+  $uid = (int)($b['user_id'] ?? 0);
+  $grant = !empty($b['access']);
+  $db = rc_db(); $db->beginTransaction();
+  $h = rc_one('SELECT id FROM rc_homes WHERE studio_id = ? AND id = ? AND deleted = 0 FOR UPDATE', [$u['studio_id'], $id]);
+  if (!$h) { $db->rollBack(); rc_fail(404, 'not_found', 'Save this home first, then share it.'); }
+  $p = rc_one("SELECT id FROM rc_users WHERE id = ? AND studio_id = ? AND active = 1 AND role = 'designer'", [$uid, $u['studio_id']]);
+  if (!$p) { $db->rollBack(); rc_fail(404, 'not_found', 'That designer is not on your team.'); }
+  if ($grant) rc_q('INSERT IGNORE INTO rc_home_access (studio_id, home_id, user_id, role, added, added_by) VALUES (?, ?, ?, ?, ?, ?)', [$u['studio_id'], $id, $uid, 'designer', time(), $u['id']]);
+  else rc_q('DELETE FROM rc_home_access WHERE studio_id = ? AND home_id = ? AND user_id = ?', [$u['studio_id'], $id, $uid]);
+  /* move the home forward so the designer's next sync picks it up */
+  $seq = rc_next_seq($u['studio_id']);
+  rc_q('UPDATE rc_homes SET seq = ? WHERE studio_id = ? AND id = ?', [$seq, $u['studio_id'], $id]);
+  $db->commit();
+  rc_json(['ok' => true]);
+}
+
 function route_library_put(): void {
-  $u = rc_need_user();
+  $u = rc_need_member();
   $raw = file_get_contents('php://input');
   if (strlen($raw) > RC_MAX_HOME) rc_fail(413, 'too_big', 'Your catalogs are too large to save to the server.');
   $b = json_decode($raw, true);
@@ -319,7 +362,7 @@ function media_id(string $id): string {
   return $id;
 }
 function route_media_missing(): void {
-  $u = rc_need_user(); $b = rc_body();
+  $u = rc_need_member(); $b = rc_body();
   $ids = array_values(array_unique(array_filter(array_map('strval', (array)($b['ids'] ?? [])), fn($i) => (bool)preg_match('/^md_[A-Za-z0-9]{4,40}$/', $i))));
   $ids = array_slice($ids, 0, 2000);
   if (!$ids) rc_json(['missing' => []]);
@@ -331,7 +374,7 @@ function route_media_missing(): void {
   rc_json(['missing' => array_values(array_filter($ids, fn($i) => !isset($have[$i])))]);
 }
 function route_media_put(): void {
-  $u = rc_need_user();
+  $u = rc_need_member();
   $id = media_id((string)($_GET['id'] ?? ''));
   $mime = strtolower(trim(explode(';', (string)($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
   if (!in_array($mime, RC_MIMES, true)) rc_fail(415, 'bad_type', 'Only photos can be uploaded.');

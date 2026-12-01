@@ -1555,3 +1555,28 @@ body:not(.is-owner) .owner-only { display: none !important; }
 .auth-modal .field, .team-invite .field, #dlgPassword .field { margin-bottom: 0; }
 .auth-modal .hint { margin: -4px 0 0; }
 #dlgTeam form.team-invite { padding: 4px 0 0; }
+
+/* ---------- sign-in wall ---------- */
+body.gated { overflow: hidden; }
+.gate { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; padding: 24px 16px; overflow-y: auto;
+  background: radial-gradient(1200px 600px at 10% -10%, rgba(157, 53, 194, .16), transparent 60%), radial-gradient(900px 500px at 110% 110%, rgba(255, 122, 61, .14), transparent 60%), var(--paper); }
+.gate[hidden] { display: none; }
+.gate-card { width: min(420px, 100%); background: var(--surface-solid); border: 1px solid var(--line); border-radius: 24px; padding: 28px 26px 22px; box-shadow: 0 30px 60px -30px rgba(42, 11, 82, .35); display: grid; gap: 16px; }
+.gate-logo { height: 44px; width: auto; justify-self: start; }
+.gate-wait { margin: 0; color: var(--muted); font-size: 14px; }
+.gate .auth-modal { width: auto; }
+.gate .auth-modal [hidden], .gate [hidden] { display: none !important; }
+.gate .field { margin-bottom: 0; }
+.gate .hint { margin: -4px 0 0; }
+.gate-submit { width: 100%; justify-content: center; }
+.gate-msg { display: grid; gap: 10px; }
+.gate-msg h3, .gate-msg p { margin: 0; }
+.gate-msg-acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.gate-demo { margin: 0; padding-top: 14px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.share-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.share-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.share-row small { display: block; color: var(--muted); font-size: 12px; }
+.share-row input { width: 18px; height: 18px; accent-color: var(--clay); }
+.share-row.is-fixed { background: var(--surface-2); }
+.gate form.auth-modal { display: grid; gap: 12px; }
+.gate form.auth-modal h3, .gate form.auth-modal .muted { margin: 0; }

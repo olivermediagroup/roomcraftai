@@ -1,5 +1,6 @@
-/* RoomCraft AI: designer sign-in and sync to your own server (api/ on the same site).
-   The browser keeps a full copy of your homes, so the app still works offline;
+/* RoomCraft AI: the sign-in wall, and sync to your own server (api/ on the same site).
+   Nothing in the app loads until you sign in (or choose the demo, which runs in memory only).
+   Once signed in, the browser keeps a copy of the homes you may open, so the app still works offline;
    every save is queued and sent to your account when the server can be reached. */
 (function () {
   'use strict';
@@ -139,7 +140,7 @@
           return takeHome(h);
         });
       });
-      return jobs.then(function () {
+      return jobs.then(function () { return dropUnshared(r.ids); }).then(function () {
         if (!r.library || r.library.rev <= st.lib) return;
         if (st.libDirty) return mergeLibrary(r.library);
         return downloadPhotos(libPhotoIds(r.library.data)).then(function () {
@@ -171,8 +172,23 @@
       return RC.db.setMeta('library', RC.store.library, true);
     });
   }
+  /* a home this browser got from the server that you can no longer open (unshared, or removed by an owner) */
+  function dropUnshared(ids) {
+    if (!Array.isArray(ids)) return;
+    var keep = {}; ids.forEach(function (id) { keep[id] = 1; });
+    var gone = Object.keys(st.homes).filter(function (id) { return !keep[id]; });
+    return gone.reduce(function (p, id) {
+      return p.then(function () { return loseHome(id); });
+    }, Promise.resolve());
+  }
+  function loseHome(id) {
+    delete st.homes[id]; delete st.dirty[id]; if (st.restore) delete st.restore[id];
+    if (RC.store.project && RC.store.project.id === id) { openChanged = 'deleted'; return RC.store.deleteHome(id).then(function () { delete st.dirty[id]; }); }
+    return RC.db.deleteHome(id, true);
+  }
   function afterPull() {
     var what = openChanged; openChanged = false;
+    if (what === 'deleted' && RC.app && RC.app.setView) { RC.app.setView('homes'); }
     if (what === 'changed') return RC.store.reloadHome().then(function () { U.toast('Updated with changes from another device'); refreshHomes(); });
     refreshHomes();
   }
@@ -193,6 +209,7 @@
         st.homes[id] = r.rev; if (st.restore) delete st.restore[id];
         if (st.dirty[id] === mark) delete st.dirty[id];
       }, function (err) {
+        if (err.status === 404 && err.code === 'not_found' && st.homes[id]) { U.toast('A home was no longer shared with you, so it was removed from this browser.', 'warn'); return loseHome(id); }
         if (err.status !== 409) throw err;
         var d = err.data || {};
         if (d.deleted) { st.homes[id] = d.rev; st.restore = st.restore || {}; st.restore[id] = 1; return; }
@@ -255,9 +272,9 @@
     document.body.classList.remove('is-signed-in', 'is-owner');
     paintAccount();
     if (was) {
-      var el = document.getElementById('saveState');
-      if (el) { el.querySelector('.txt').textContent = 'Signed out, sign in to sync'; el.className = 'save-state warn'; }
-      U.toast('You were signed out. Sign in again to keep syncing.', 'warn');
+      var s = document.getElementById('saveState');
+      if (s) { s.querySelector('.txt').textContent = 'Signed out'; s.className = 'save-state warn'; }
+      reauth('Your session ended. Sign in again to keep working. Changes you made are kept in this browser until then.');
     }
   }
   /* first sign-in in this browser: the homes already here join your account */
@@ -319,14 +336,32 @@
     });
   };
 
-  /* ---------- account dialogs ---------- */
+  /* ---------- the sign-in wall ---------- */
   function el(id) { return document.getElementById(id); }
-  var authMode = 'signin';
+  var authMode = 'signin', gateResolve = null, again401 = '';
+  function gateView(view) {
+    el('gate').hidden = false; document.body.classList.add('gated');
+    el('gateWait').hidden = view !== 'wait';
+    el('authForm').hidden = view !== 'form';
+    el('gateMsg').hidden = view !== 'msg';
+    /* the demo is offered only before the app has opened */
+    el('gateDemoRow').hidden = !gateResolve || view === 'wait';
+  }
+  function passGate(result) {
+    el('gate').hidden = true; document.body.classList.remove('gated');
+    var r = gateResolve; gateResolve = null;
+    if (r) r(result);
+  }
+  function gateMessage(title, text, offline) {
+    el('gateMsgTitle').textContent = title; el('gateMsgText').textContent = text;
+    el('gateOffline').hidden = !offline; el('gateRetry').hidden = location.protocol === 'file:';
+    gateView('msg');
+  }
   function setAuthMode(mode, info) {
     authMode = mode; info = info || {};
     var titles = { signin: 'Sign in', setup: 'Create the owner account', invite: 'Join ' + (info.studio || 'the studio'), reset: 'Set a new password' };
     var notes = {
-      signin: 'Sign in to keep your homes, catalogs, and photos in your account and open them on any device.',
+      signin: again401 || 'Sign in to open your homes, catalogs, and client work.',
       setup: 'This is the first account on this server. It becomes the studio owner, who can invite designers.',
       invite: 'You were invited to RoomCraft. Choose a password to finish setting up your account.',
       reset: 'Choose a new password for your account.'
@@ -344,38 +379,107 @@
     el('authSwitch').hidden = !(health && health.needs_setup) || mode === 'invite' || mode === 'reset';
     el('authSwitch').textContent = mode === 'setup' ? 'I already have an account' : 'First time here? Create the owner account';
     el('authForgot').hidden = mode !== 'signin';
+    if (mode !== 'invite' && mode !== 'reset') delete el('authForm').dataset.token;
+    gateView('form');
+    setTimeout(function () { var f = mode === 'setup' || mode === 'invite' ? el('authName') : mode === 'reset' ? el('authPass') : el('authEmail'); if (f && !f.closest('[hidden]')) f.focus(); }, 30);
+  }
+  /* the app is already open and the session ended: cover it until you sign in again */
+  function reauth(note) {
+    again401 = note || '';
+    setAuthMode('signin');
+    if (st && st.user && st.user.email) el('authEmail').value = st.user.email;
   }
   C.openSignIn = function () {
     if (!available) { U.toast('Sign-in needs the RoomCraft server. Open the app from its web address.', 'warn'); return; }
-    setAuthMode(health && health.needs_setup ? 'setup' : 'signin');
-    el('dlgAuth').showModal();
-    setTimeout(function () { (authMode === 'setup' ? el('authName') : el('authEmail')).focus(); }, 30);
+    reauth('');
   };
   function openJoin(tok) {
-    call('GET', 'join', undefined, '&t=' + encodeURIComponent(tok)).then(function (info) {
-      if (me) { U.toast('Sign out first to use this link.', 'warn'); return; }
+    return call('GET', 'join', undefined, '&t=' + encodeURIComponent(tok)).then(function (info) {
       setAuthMode(info.kind === 'reset' ? 'reset' : 'invite', info);
-      el('dlgAuth').dataset.token = tok;
-      el('dlgAuth').showModal();
-      setTimeout(function () { (info.kind === 'invite' ? el('authName') : el('authPass')).focus(); }, 30);
-    }, function (err) { U.toast(err.message || 'This link could not be used', 'warn'); });
+      el('authForm').dataset.token = tok;
+    }, function (err) {
+      setAuthMode(health && health.needs_setup ? 'setup' : 'signin');
+      el('authErr').textContent = err.message || 'This link could not be used.'; el('authErr').hidden = false;
+    });
+  }
+  /* first thing on every page load: who is this? The app opens only once this resolves. */
+  C.gate = function () {
+    return new Promise(function (resolve) { gateResolve = resolve; check(); });
+  };
+  function check() {
+    gateView('wait');
+    if (location.protocol === 'file:') { gateMessage('RoomCraft needs its server', 'Open RoomCraft from its web address to sign in. You can still explore the demo here.', false); return; }
+    call('GET', 'health').then(function (h) {
+      if (!h || h.ok !== true) throw new Error('no server');
+      health = h; available = true;
+      return call('GET', 'me').then(function (data) {
+        if (data.user && joinToken) { joinToken = null; U.toast('You are already signed in. Sign out first to use that link.', 'warn'); }
+        if (data.user) { passGate({ mode: 'user', data: data }); return; }
+        if (joinToken) { var t = joinToken; joinToken = null; return openJoin(t); }
+        setAuthMode(health.needs_setup ? 'setup' : 'signin');
+      });
+    }).catch(function (err) {
+      /* the server is out of reach. A browser that was signed in before may keep working on its own copy. */
+      return RC.db.open().then(function () { return RC.db.getMeta('cloud'); }).catch(function () { return null; }).then(function (old) {
+        var can = !!(old && old.user);
+        gateMessage('Can’t reach RoomCraft', (err && err.offline ? 'You look to be offline.' : 'The server did not answer.') +
+          (can ? ' You can keep working on the copy in this browser; it syncs when you are back online.' : ' Check your connection and try again.'), can);
+      });
+    });
   }
   function submitAuth(e) {
     e.preventDefault();
     var b = { password: el('authPass').value }, route;
     if (authMode === 'signin') { route = 'login'; b.email = el('authEmail').value.trim(); }
     else if (authMode === 'setup') { route = 'setup'; b.email = el('authEmail').value.trim(); b.name = el('authName').value.trim(); b.studio = el('authStudio').value.trim(); b.code = el('authCode').value.trim(); }
-    else { route = 'join'; b.t = el('dlgAuth').dataset.token; b.name = el('authName').value.trim(); }
+    else { route = 'join'; b.t = el('authForm').dataset.token; b.name = el('authName').value.trim(); }
     el('authSubmit').disabled = true; el('authErr').hidden = true;
     call('POST', route, b).then(function (data) {
-      el('dlgAuth').close(); delete el('dlgAuth').dataset.token;
+      delete el('authForm').dataset.token; el('authPass').value = ''; again401 = '';
       if (health) health.needs_setup = false;
+      if (gateResolve) { passGate({ mode: 'user', data: data }); return; }
+      passGate(null);
       U.toast('Signed in as ' + data.user.name);
       return begin(data);
     }, function (err) {
       el('authErr').textContent = err.offline ? 'Could not reach the server. Check your connection.' : err.message || 'That did not work';
       el('authErr').hidden = false;
     }).then(function () { el('authSubmit').disabled = false; });
+  }
+  /* back online after working offline: pick the session back up, or ask to sign in */
+  function resume() {
+    if (me || !st || !available) return;
+    call('GET', 'me').then(function (data) {
+      if (data.user) return begin(data);
+      reauth('Sign in again to sync the changes you made offline.');
+    }, function () { /* still out of reach */ });
+  }
+
+  /* ---------- sharing a home with designers (owners) ---------- */
+  var shareId = null;
+  function renderShare() {
+    el('shareList').innerHTML = '<p class="muted">Loading...</p>';
+    call('GET', 'home/access', undefined, '&id=' + encodeURIComponent(shareId)).then(function (r) {
+      if (!r.saved) { el('shareList').innerHTML = '<p class="warn-text">This home has not reached your account yet. Try again in a moment.</p>'; return; }
+      var designers = r.people.filter(function (p) { return p.role === 'designer'; });
+      var creator = r.people.filter(function (p) { return p.id === r.created_by; })[0];
+      var rows = designers.filter(function (p) { return p.id !== r.created_by; }).map(function (p) {
+        return '<li><label class="share-row"><input type="checkbox" data-share="' + p.id + '"' + (p.access ? ' checked' : '') + '><span><strong>' + U.esc(p.name) + '</strong><small>' + U.esc(p.email) + '</small></span></label></li>';
+      });
+      var head = creator ? '<li class="share-row is-fixed"><span><strong>' + U.esc(creator.name) + '</strong><small>Created this home' + (creator.role === 'owner' ? ', owner' : '') + '</small></span></li>' : '';
+      el('shareList').innerHTML = '<ul class="share-list">' + head + (rows.join('') || '<li class="muted">No other designers on your team yet. Invite one from Team and invites.</li>') + '</ul>';
+    }, function (err) { el('shareList').innerHTML = '<p class="warn-text">' + U.esc(err.message) + '</p>'; });
+  }
+  C.openShare = function (id, name) {
+    shareId = id; el('shareHome').textContent = name || 'this home';
+    el('dlgShare').showModal(); renderShare();
+  };
+  function shareToggle(e) {
+    var b = e.target.closest('[data-share]'); if (!b) return;
+    b.disabled = true;
+    call('POST', 'home/access', { id: shareId, user_id: Number(b.getAttribute('data-share')), access: b.checked }).then(function () {
+      U.toast(b.checked ? 'Shared' : 'No longer shared');
+    }, function (err) { b.checked = !b.checked; U.toast(err.message, 'warn'); }).then(function () { b.disabled = false; });
   }
 
   /* ---------- account menu ---------- */
@@ -470,10 +574,27 @@
       (state === 'offline' ? 'You are offline; ' + pending + ' change' + (pending === 1 ? '' : 's') + ' will sync when you reconnect.' : 'Saved to your account and kept in this browser for offline use.');
   };
 
-  /* ---------- start ---------- */
-  C.init = function () {
+  /* ---------- start: runs once the wall has let you in ---------- */
+  var mode = 'user';
+  C.demo = function () { return mode === 'demo'; };
+  C.bindGate = function () {
+    el('authForm').addEventListener('submit', submitAuth);
+    el('authSwitch').addEventListener('click', function () { setAuthMode(authMode === 'setup' ? 'signin' : 'setup'); });
+    el('authForgot').addEventListener('click', function () { U.toast('Ask your studio owner for a sign-in link. Password reset by email comes later.'); });
+    el('gateRetry').addEventListener('click', check);
+    el('gateOffline').addEventListener('click', function () { passGate({ mode: 'offline' }); });
+    el('gateDemo').addEventListener('click', function () { RC.db.demo = true; passGate({ mode: 'demo' }); });
+  };
+  C.init = function (g) {
+    g = g || { mode: 'demo' };
+    mode = g.mode;
     RC.db.onWrite(onWrite);
-    el('btnAccount').addEventListener('click', function (e) { e.stopPropagation(); if (!me) { C.openSignIn(); return; } toggleMenu(); });
+    el('btnAccount').addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (mode === 'demo') { try { history.replaceState(null, '', location.pathname + '#homes'); } catch (x) { /* ignore */ } location.reload(); return; }
+      if (!me) { C.openSignIn(); return; }
+      toggleMenu();
+    });
     document.addEventListener('click', function (e) { if (!e.target.closest('#accountMenu')) toggleMenu(false); });
     el('accountMenu').addEventListener('click', function (e) {
       var b = e.target.closest('[data-acct]'); if (!b) return;
@@ -484,35 +605,33 @@
       if (a === 'password') { el('pwCurrent').value = ''; el('pwNew').value = ''; el('pwErr').hidden = true; el('dlgPassword').showModal(); }
       if (a === 'signout') C.signOut();
     });
-    el('authForm').addEventListener('submit', submitAuth);
-    el('authSwitch').addEventListener('click', function () { setAuthMode(authMode === 'setup' ? 'signin' : 'setup'); });
-    el('authForgot').addEventListener('click', function () { U.toast('Ask your studio owner for a sign-in link. Password reset by email comes later.'); });
     el('teamForm').addEventListener('submit', invite);
     el('teamList').addEventListener('click', teamAct);
+    el('shareList').addEventListener('change', shareToggle);
     el('teamCopy').addEventListener('click', function () {
       var v = el('teamLink').value;
       (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(function () { U.toast('Link copied'); }, function () { el('teamLink').select(); document.execCommand('copy'); U.toast('Link copied'); });
     });
     el('pwForm').addEventListener('submit', changePassword);
-    window.addEventListener('online', function () { if (me) C.sync(); });
+    window.addEventListener('online', function () { if (me) C.sync(); else resume(); });
     document.addEventListener('visibilitychange', function () { if (me && document.visibilityState === 'visible') soon(300); });
     setInterval(function () { if (me && document.visibilityState === 'visible') C.sync(); }, 45000);
 
-    if (location.protocol === 'file:') return Promise.resolve();
-    return call('GET', 'health').then(function (h) {
-      if (!h || h.ok !== true) throw new Error('no server');
-      health = h; available = true; paintAccount();
-      return call('GET', 'me').then(function (data) {
-        if (!data.user) { var e401 = new Error('signed out'); e401.status = 401; throw e401; }
-        return adopt(data).then(function (r) { if (r === 'reload') { location.reload(); return; } signedIn(data); return C.sync(); });
-      }, function (err) {
-        if (err.status !== 401) throw err;
-        return RC.db.getMeta('cloud').then(function (old) {
-          /* this browser was signed in before: keep its copy and ask to sign in again */
-          if (old && old.user) { st = old; me = null; paintAccount(); var s = el('saveState'); if (s) { s.querySelector('.txt').textContent = 'Signed out, sign in to sync'; s.className = 'save-state warn'; } }
-        });
+    if (mode === 'demo') {
+      document.body.classList.add('is-demo');
+      el('btnAccount').hidden = false; el('accountLabel').textContent = 'Sign in'; el('btnAccount').title = 'Leave the demo and sign in';
+      RC.store.setSaveState('Demo', 'warn');
+      return Promise.resolve();
+    }
+    if (mode === 'offline') {
+      return RC.db.getMeta('cloud').then(function (old) {
+        st = old; available = true; paintAccount();
+        var s = el('saveState'); if (s) { s.querySelector('.txt').textContent = 'Offline, will sync'; s.className = 'save-state warn'; }
       });
-    }).catch(function () { /* no server here (local preview): the app works on its own */ paintAccount(); })
-      .then(function () { if (joinToken) { var t = joinToken; joinToken = null; openJoin(t); } });
+    }
+    return begin(g.data).catch(function (err) {
+      if (err && err.status === 401) { reauth('Your session ended. Sign in again to keep working.'); return; }
+      show(err && err.offline ? 'offline' : 'error');
+    });
   };
 })();

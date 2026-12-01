@@ -96,7 +96,8 @@
   function setSaveState(txt, kind) {
     var el = document.getElementById('saveState');
     if (!el) return;
-    if (RC.db.mode === 'memory') { txt = 'Not saved'; kind = 'warn'; el.title = 'This browser is blocking storage (often a private window). Export your homes before closing.'; }
+    if (RC.db.demo) { txt = 'Demo, nothing is saved'; kind = 'warn'; el.title = 'You are exploring the demo. Sign in to save your work.'; }
+    else if (RC.db.mode === 'memory') { txt = 'Not saved'; kind = 'warn'; el.title = 'This browser is blocking storage (often a private window). Export your homes before closing.'; }
     else if (RC.cloud && RC.cloud.on() && !kind) return; /* your account shows its own sync state */
     el.querySelector('.txt').textContent = txt;
     el.className = 'save-state' + (kind ? ' ' + kind : '');
