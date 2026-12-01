@@ -31,7 +31,9 @@
     if (!me || !st) return null;
     var w = st.who && st.who[id], you = me.user;
     if (!w) return { name: you.name, mine: true, shared: [] };
-    return { name: w.by === you.id ? you.name : (w.name || 'Removed designer'), mine: w.by === you.id, shared: w.shared || [] };
+    if (w.by === you.id) return { name: you.name, mine: true, shared: w.shared || [] };
+    /* designers are not told who else is on the team: a home someone shared with them has no name */
+    return { name: w.name || (you.role === 'owner' ? 'Removed designer' : 'Shared with you'), mine: false, shared: w.shared || [] };
   };
 
   /* ---------- talking to the server ---------- */

@@ -73,7 +73,7 @@
       return '<span class="hcard-who"><svg class="ic"><use href="#i-team"/></svg><span>' + (w.mine ? 'You' : U.esc(w.name)) +
         (w.shared.length ? '<small>, shared with ' + U.esc(w.shared.join(', ')) + '</small>' : '') + '</span></span>';
     }
-    return w.mine ? '' : '<span class="hcard-who"><svg class="ic"><use href="#i-team"/></svg><span>Shared by ' + U.esc(w.name) + '</span></span>';
+    return w.mine ? '' : '<span class="hcard-who"><svg class="ic"><use href="#i-team"/></svg><span>Shared with you</span></span>';
   }
 
   function card(h, i) {
