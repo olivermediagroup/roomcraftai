@@ -34,6 +34,7 @@ try {
     case 'POST team/reset-link': route_reset_link(); break;
     case 'POST team/remove': route_team_remove(); break;
     case 'POST team/role': route_team_role(); break;
+    case 'POST forgot': route_forgot(); break;
     case 'GET join': route_join_info(); break;
     case 'POST join': route_join(); break;
     case 'GET sync': route_sync(); break;
@@ -56,7 +57,7 @@ try {
 function route_health(): void {
   $users = (int)rc_q('SELECT COUNT(*) FROM rc_users')->fetchColumn();
   rc_key();
-  rc_json(['ok' => true, 'needs_setup' => $users === 0, 'mail' => false]);
+  rc_json(['ok' => true, 'needs_setup' => $users === 0, 'mail' => rc_mail_on()]);
 }
 
 /* the very first account: only while the server has no users, and only with the setup code from .env */
@@ -152,7 +153,9 @@ function route_invite(): void {
   if (rc_one('SELECT id FROM rc_users WHERE email = ?', [$email])) rc_fail(409, 'exists', 'Someone already has an account with that email.');
   rc_q("UPDATE rc_tokens SET used = ? WHERE kind = 'invite' AND studio_id = ? AND email = ? AND used IS NULL", [time(), $u['studio_id'], $email]);
   $tok = make_token('invite', $u, ['email' => $email, 'name' => $name]);
-  rc_json(['link' => rc_link($tok), 'expires' => time() + RC_TOKEN_DAYS * 86400]);
+  $link = rc_link($tok);
+  $sent = mail_link('invite', $email, $name, $link, $u);
+  rc_json(['link' => $link, 'expires' => time() + RC_TOKEN_DAYS * 86400, 'emailed' => $sent]);
 }
 function route_invite_revoke(): void {
   $u = rc_need_owner(); $b = rc_body();
@@ -167,7 +170,43 @@ function route_reset_link(): void {
   if (!$target) rc_fail(404, 'not_found', 'That person is not on your team.');
   rc_q("UPDATE rc_tokens SET used = ? WHERE kind = 'reset' AND user_id = ? AND used IS NULL", [time(), $target['id']]);
   $tok = make_token('reset', $u, ['user_id' => (int)$target['id'], 'email' => $target['email'], 'name' => $target['name']]);
-  rc_json(['link' => rc_link($tok), 'expires' => time() + RC_TOKEN_DAYS * 86400]);
+  $link = rc_link($tok);
+  $sent = mail_link('reset', $target['email'], $target['name'], $link, $u);
+  rc_json(['link' => $link, 'expires' => time() + RC_TOKEN_DAYS * 86400, 'emailed' => $sent]);
+}
+
+/* the email that carries an invite or a sign-in link. Returns whether it was sent. */
+function mail_link(string $kind, string $email, string $name, string $link, array $by): bool {
+  if (!rc_mail_on()) return false;
+  $studio = rc_one('SELECT name FROM rc_studios WHERE id = ?', [$by['studio_id']]);
+  $studio = $studio ? $studio['name'] : 'RoomCraft';
+  $hi = $name !== '' ? 'Hi ' . $name . ',' : 'Hi,';
+  if ($kind === 'invite') {
+    [$html, $text] = rc_mail_layout('Join ' . $studio . ' on RoomCraft', [$hi, $by['name'] . ' invited you to design with ' . $studio . ' on RoomCraft. Choose a password to finish setting up your account.'],
+      'Accept the invite', $link, 'This link works once and expires in ' . RC_TOKEN_DAYS . ' days. If you were not expecting it, you can ignore this email.');
+    return rc_mail($email, $by['name'] . ' invited you to ' . $studio . ' on RoomCraft', $html, $text);
+  }
+  $self = (int)$by['id'] === (int)(rc_one('SELECT id FROM rc_users WHERE email = ?', [$email])['id'] ?? 0);
+  [$html, $text] = rc_mail_layout('Set a new password', [$hi, $self ? 'Someone asked to reset the password for your RoomCraft account. Use the button below to choose a new one.' : $by['name'] . ' sent you a sign-in link for ' . $studio . ' on RoomCraft. Use it to choose a new password.'],
+    'Choose a new password', $link, 'This link works once and expires in ' . RC_TOKEN_DAYS . ' days. If you did not ask for it, ignore this email and your password stays the same.');
+  return rc_mail($email, 'Your RoomCraft sign-in link', $html, $text);
+}
+
+/* forgot password: the answer is the same whether or not the email has an account */
+function route_forgot(): void {
+  $b = rc_body();
+  if (!rc_mail_on()) rc_fail(503, 'no_mail', 'Email is not set up yet. Ask your studio owner for a sign-in link.');
+  $email = strtolower(rc_str($b['email'] ?? '', 190));
+  if (!rc_valid_email($email)) rc_fail(400, 'bad_email', 'Enter a valid email address.');
+  rc_guard([['forgot-ip:' . rc_ip(), 10, 3600], ['forgot-em:' . $email, 3, 3600]]);
+  rc_strike('forgot-ip:' . rc_ip()); rc_strike('forgot-em:' . $email);
+  $u = rc_one("SELECT id, studio_id, email, name, role FROM rc_users WHERE email = ? AND active = 1", [$email]);
+  if ($u) {
+    rc_q("UPDATE rc_tokens SET used = ? WHERE kind = 'reset' AND user_id = ? AND used IS NULL", [time(), $u['id']]);
+    $tok = make_token('reset', ['id' => (int)$u['id'], 'studio_id' => (int)$u['studio_id']], ['user_id' => (int)$u['id'], 'email' => $u['email'], 'name' => $u['name']]);
+    mail_link('reset', $u['email'], $u['name'], rc_link($tok), ['id' => (int)$u['id'], 'studio_id' => (int)$u['studio_id'], 'name' => $u['name']]);
+  }
+  rc_json(['ok' => true]);
 }
 function route_team_remove(): void {
   $u = rc_need_owner(); $b = rc_body();

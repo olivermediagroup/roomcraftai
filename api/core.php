@@ -241,3 +241,43 @@ function rc_link(string $tok): string {
   }
   return rtrim($base, '/') . '/#join=' . $tok;
 }
+
+/* ---------- email, sent through Resend (https://resend.com) ----------
+   Needs RC_RESEND_KEY and RC_MAIL_FROM in .env. Without them the app keeps showing links on screen to copy. */
+function rc_mail_on(): bool { return rc_cfg('RC_RESEND_KEY') !== '' && rc_cfg('RC_MAIL_FROM') !== ''; }
+function rc_mail(string $to, string $subject, string $html, string $text): bool {
+  if (!rc_mail_on() || !rc_valid_email($to)) return false;
+  $payload = json_encode(['from' => rc_cfg('RC_MAIL_FROM'), 'to' => [$to], 'subject' => $subject, 'html' => $html, 'text' => $text], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  $url = rc_cfg('RC_RESEND_URL', 'https://api.resend.com/emails');
+  $headers = ['Authorization: Bearer ' . rc_cfg('RC_RESEND_KEY'), 'Content-Type: application/json', 'User-Agent: RoomCraft/1.0'];
+  $code = 0; $body = '';
+  if (function_exists('curl_init')) {
+    $c = curl_init($url);
+    curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload, CURLOPT_HTTPHEADER => $headers, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 12]);
+    $body = (string)curl_exec($c);
+    $code = (int)curl_getinfo($c, CURLINFO_HTTP_CODE);
+    curl_close($c);
+  } else {
+    $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => implode("\r\n", $headers), 'content' => $payload, 'timeout' => 12, 'ignore_errors' => true]]);
+    $body = (string)@file_get_contents($url, false, $ctx);
+    if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) $code = (int)$m[1];
+  }
+  if ($code < 200 || $code >= 300) { error_log('RoomCraft mail: HTTP ' . $code . ' ' . mb_substr($body, 0, 300)); return false; }
+  return true;
+}
+/* one plain, branded layout for every message: a greeting, a few lines, one button */
+function rc_mail_layout(string $title, array $lines, string $button, string $link, string $foot): array {
+  $e = fn($s) => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+  $p = implode('', array_map(fn($l) => '<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#3C3946">' . $e($l) . '</p>', $lines));
+  $html = '<!doctype html><html><body style="margin:0;background:#F5F5F7;font-family:Roboto,Helvetica,Arial,sans-serif">'
+    . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F5F7;padding:32px 16px"><tr><td align="center">'
+    . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border-radius:18px;padding:32px 28px">'
+    . '<tr><td><p style="margin:0 0 20px;font-family:Montserrat,Helvetica,Arial,sans-serif;font-weight:700;font-size:18px;color:#6A11CB">RoomCraft</p>'
+    . '<h1 style="margin:0 0 16px;font-family:Montserrat,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;color:#1F1F1F">' . $e($title) . '</h1>' . $p
+    . '<p style="margin:22px 0"><a href="' . $e($link) . '" style="display:inline-block;background:#6A11CB;background-image:linear-gradient(100deg,#6A11CB,#9D35C2 48%,#FF7A3D);color:#FFFFFF;text-decoration:none;font-weight:600;font-size:15px;padding:13px 26px;border-radius:999px">' . $e($button) . '</a></p>'
+    . '<p style="margin:0 0 8px;font-size:12.5px;line-height:1.5;color:#6F6A7B">If the button does not work, copy this link into your browser:<br><span style="word-break:break-all">' . $e($link) . '</span></p>'
+    . '<p style="margin:16px 0 0;font-size:12.5px;line-height:1.5;color:#6F6A7B">' . $e($foot) . '</p>'
+    . '</td></tr></table></td></tr></table></body></html>';
+  $text = $title . "\n\n" . implode("\n\n", $lines) . "\n\n" . $button . ': ' . $link . "\n\n" . $foot . "\n";
+  return [$html, $text];
+}

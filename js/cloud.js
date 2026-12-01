@@ -359,25 +359,27 @@
   }
   function setAuthMode(mode, info) {
     authMode = mode; info = info || {};
-    var titles = { signin: 'Sign in', setup: 'Create the owner account', invite: 'Join ' + (info.studio || 'the studio'), reset: 'Set a new password' };
+    var titles = { signin: 'Sign in', setup: 'Create the owner account', invite: 'Join ' + (info.studio || 'the studio'), reset: 'Set a new password', forgot: 'Reset your password' };
     var notes = {
       signin: again401 || 'Sign in to open your homes, catalogs, and client work.',
       setup: 'This is the first account on this server. It becomes the studio owner, who can invite designers.',
       invite: 'You were invited to RoomCraft. Choose a password to finish setting up your account.',
-      reset: 'Choose a new password for your account.'
+      reset: 'Choose a new password for your account.',
+      forgot: 'Enter the email you sign in with. We will send you a link to choose a new password.'
     };
     el('authTitle').textContent = titles[mode];
     el('authNote').textContent = notes[mode];
     el('authErr').hidden = true;
-    var show = { name: mode === 'setup' || mode === 'invite', studio: mode === 'setup', email: mode === 'signin' || mode === 'setup', code: mode === 'setup', fixed: mode === 'invite' || mode === 'reset' };
+    var show = { name: mode === 'setup' || mode === 'invite', studio: mode === 'setup', email: mode === 'signin' || mode === 'setup' || mode === 'forgot', code: mode === 'setup', fixed: mode === 'invite' || mode === 'reset' };
     el('authNameRow').hidden = !show.name; el('authStudioRow').hidden = !show.studio; el('authEmailRow').hidden = !show.email; el('authCodeRow').hidden = !show.code;
+    el('authPassRow').hidden = mode === 'forgot';
     el('authFixed').hidden = !show.fixed; el('authFixed').textContent = info.email ? 'Account: ' + info.email : '';
     el('authName').value = info.name || ''; el('authPass').value = '';
     el('authPass').setAttribute('autocomplete', mode === 'signin' ? 'current-password' : 'new-password');
-    el('authPassHint').hidden = mode === 'signin';
-    el('authSubmit').textContent = { signin: 'Sign in', setup: 'Create account', invite: 'Join', reset: 'Save password' }[mode];
-    el('authSwitch').hidden = !(health && health.needs_setup) || mode === 'invite' || mode === 'reset';
-    el('authSwitch').textContent = mode === 'setup' ? 'I already have an account' : 'First time here? Create the owner account';
+    el('authPassHint').hidden = mode === 'signin' || mode === 'forgot';
+    el('authSubmit').textContent = { signin: 'Sign in', setup: 'Create account', invite: 'Join', reset: 'Save password', forgot: 'Email me a link' }[mode];
+    el('authSwitch').hidden = mode !== 'forgot' && (!(health && health.needs_setup) || mode === 'invite' || mode === 'reset');
+    el('authSwitch').textContent = mode === 'forgot' ? 'Back to sign in' : mode === 'setup' ? 'I already have an account' : 'First time here? Create the owner account';
     el('authForgot').hidden = mode !== 'signin';
     if (mode !== 'invite' && mode !== 'reset') delete el('authForm').dataset.token;
     gateView('form');
@@ -430,6 +432,7 @@
   function submitAuth(e) {
     e.preventDefault();
     var b = { password: el('authPass').value }, route;
+    if (authMode === 'forgot') { forgot(); return; }
     if (authMode === 'signin') { route = 'login'; b.email = el('authEmail').value.trim(); }
     else if (authMode === 'setup') { route = 'setup'; b.email = el('authEmail').value.trim(); b.name = el('authName').value.trim(); b.studio = el('authStudio').value.trim(); b.code = el('authCode').value.trim(); }
     else { route = 'join'; b.t = el('authForm').dataset.token; b.name = el('authName').value.trim(); }
@@ -441,6 +444,18 @@
       passGate(null);
       U.toast('Signed in as ' + data.user.name);
       return begin(data);
+    }, function (err) {
+      el('authErr').textContent = err.offline ? 'Could not reach the server. Check your connection.' : err.message || 'That did not work';
+      el('authErr').hidden = false;
+    }).then(function () { el('authSubmit').disabled = false; });
+  }
+  function forgot() {
+    var email = el('authEmail').value.trim();
+    el('authSubmit').disabled = true; el('authErr').hidden = true;
+    call('POST', 'forgot', { email: email }).then(function () {
+      setAuthMode('signin');
+      el('authEmail').value = email;
+      el('authNote').textContent = 'If ' + email + ' has a RoomCraft account, a link to choose a new password is on its way. Check your inbox and spam folder. The link works once, for 7 days.';
     }, function (err) {
       el('authErr').textContent = err.offline ? 'Could not reach the server. Check your connection.' : err.message || 'That did not work';
       el('authErr').hidden = false;
@@ -533,7 +548,7 @@
   function teamAct(e) {
     var b = e.target.closest('[data-tact]'); if (!b) return;
     var a = b.getAttribute('data-tact'), id = b.getAttribute('data-id');
-    if (a === 'reset') call('POST', 'team/reset-link', { user_id: Number(id) }).then(function (r) { showLink(r.link, 'Sign-in link. It lets this person set a new password and works once, for 7 days.'); renderTeam(); }, function (err) { U.toast(err.message, 'warn'); });
+    if (a === 'reset') call('POST', 'team/reset-link', { user_id: Number(id) }).then(function (r) { showLink(r.link, r.emailed ? 'Sign-in link emailed. You can also copy it below. It lets this person set a new password and works once, for 7 days.' : 'Sign-in link. It lets this person set a new password and works once, for 7 days.'); renderTeam(); }, function (err) { U.toast(err.message, 'warn'); });
     if (a === 'remove') U.confirm('Remove this designer?', 'They are signed out everywhere and can no longer open your homes. Their work stays in your account.', 'Remove').then(function (ok) { if (ok) call('POST', 'team/remove', { user_id: Number(id) }).then(renderTeam, function (err) { U.toast(err.message, 'warn'); }); });
     if (a === 'role') {
       var role = b.getAttribute('data-role'), self = Number(id) === me.user.id;
@@ -553,7 +568,8 @@
   function invite(e) {
     e.preventDefault();
     call('POST', 'invite', { email: el('teamEmail').value.trim(), name: el('teamName').value.trim() }).then(function (r) {
-      showLink(r.link, 'Invite link for ' + el('teamEmail').value.trim() + '. Email is not set up yet, so copy this and send it yourself. It works once, for 7 days.');
+      var who = el('teamEmail').value.trim();
+      showLink(r.link, r.emailed ? 'Invite emailed to ' + who + '. You can also copy the link below. It works once, for 7 days.' : 'Invite link for ' + who + '. The email did not go out, so copy this and send it yourself. It works once, for 7 days.');
       el('teamEmail').value = ''; el('teamName').value = '';
       renderTeam();
     }, function (err) { U.toast(err.message, 'warn'); });
@@ -579,8 +595,11 @@
   C.demo = function () { return mode === 'demo'; };
   C.bindGate = function () {
     el('authForm').addEventListener('submit', submitAuth);
-    el('authSwitch').addEventListener('click', function () { setAuthMode(authMode === 'setup' ? 'signin' : 'setup'); });
-    el('authForgot').addEventListener('click', function () { U.toast('Ask your studio owner for a sign-in link. Password reset by email comes later.'); });
+    el('authSwitch').addEventListener('click', function () { setAuthMode(authMode === 'setup' || authMode === 'forgot' ? 'signin' : 'setup'); });
+    el('authForgot').addEventListener('click', function () {
+      if (health && health.mail) { var em = el('authEmail').value; setAuthMode('forgot'); el('authEmail').value = em; return; }
+      U.toast('Ask your studio owner for a sign-in link.');
+    });
     el('gateRetry').addEventListener('click', check);
     el('gateOffline').addEventListener('click', function () { passGate({ mode: 'offline' }); });
     el('gateDemo').addEventListener('click', function () { RC.db.demo = true; passGate({ mode: 'demo' }); });
