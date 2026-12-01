@@ -4,7 +4,7 @@
   var RC = (window.RC = window.RC || {});
   var U = RC.U, store = RC.store;
   var H = (RC.homes = {});
-  var filter = 'active', query = '', sortBy = 'updated', cache = [];
+  var filter = 'active', query = '', sortBy = 'updated', person = '', cache = [];
   var dlgMode = 'new', dlgId = null, startFrom = 'blank';
 
   function el(id) { return document.getElementById(id); }
@@ -19,6 +19,9 @@
     return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   }
   function statusCls(st) { return 'st-' + U.slug(st); }
+  /* who a home belongs to (signed in only); owners filter and sort by it */
+  function who(h) { return RC.cloud && RC.cloud.who ? RC.cloud.who(h.id) : null; }
+  function isOwner() { var m = RC.cloud && RC.cloud.on() && RC.cloud.user(); return !!(m && m.user.role === 'owner'); }
 
   function thumb(h) {
     var r = h.rooms.filter(function (x) { return x.id === h.active; })[0] || h.rooms[0];
@@ -31,12 +34,14 @@
     var list = cache.filter(function (h) {
       var st = h.info.status;
       if (filter === 'active' ? st === 'Archived' : filter !== 'all' && st !== filter) return false;
-      return !q || [h.info.name, h.info.client, h.info.address, h.info.contact].join(' ').toLowerCase().indexOf(q) > -1;
+      if (person && (!h._who || h._who.name !== person)) return false;
+      return !q || [h.info.name, h.info.client, h.info.address, h.info.contact, h._who ? h._who.name : ''].join(' ').toLowerCase().indexOf(q) > -1;
     });
     var key = {
       updated: function (a, b) { return String(b.updated).localeCompare(String(a.updated)); },
       name: function (a, b) { return a.info.name.localeCompare(b.info.name); },
       client: function (a, b) { return (a.info.client || '￿').localeCompare(b.info.client || '￿'); },
+      designer: function (a, b) { return (a._who ? a._who.name : '￿').localeCompare(b._who ? b._who.name : '￿') || String(b.updated).localeCompare(String(a.updated)); },
       estimate: function (a, b) { return b._est - a._est; }
     }[sortBy];
     return list.sort(key);
@@ -49,6 +54,26 @@
     el('homesStatus').innerHTML = opts.filter(function (o) { return o[0] === 'active' || o[0] === 'all' || counts[o[0]]; }).map(function (o) {
       return '<button class="chip' + (filter === o[0] ? ' is-on' : '') + '" data-hfilter="' + U.esc(o[0]) + '" aria-pressed="' + (filter === o[0]) + '">' + o[1] + ' <small>' + (counts[o[0]] || 0) + '</small></button>';
     }).join('');
+    /* owners: pick one designer's homes */
+    var sel = el('homesWho'), wrap = el('homesWhoWrap');
+    if (!sel || !wrap) return;
+    var names = {};
+    cache.forEach(function (h) { if (h._who) names[h._who.name] = (names[h._who.name] || 0) + 1; });
+    var list = Object.keys(names).sort(), me = RC.cloud && RC.cloud.user(), mine = me ? me.user.name : '';
+    if (person && !names[person]) person = '';
+    wrap.hidden = !isOwner() || !list.length;
+    sel.innerHTML = '<option value="">Everyone</option>' + list.map(function (n) {
+      return '<option value="' + U.esc(n) + '"' + (n === person ? ' selected' : '') + '>' + U.esc(n) + (n === mine ? ' (you)' : '') + ', ' + names[n] + '</option>';
+    }).join('');
+  }
+
+  function whoLine(h) {
+    var w = h._who; if (!w) return '';
+    if (isOwner()) {
+      return '<span class="hcard-who"><svg class="ic"><use href="#i-team"/></svg><span>' + (w.mine ? 'You' : U.esc(w.name)) +
+        (w.shared.length ? '<small>, shared with ' + U.esc(w.shared.join(', ')) + '</small>' : '') + '</span></span>';
+    }
+    return w.mine ? '' : '<span class="hcard-who"><svg class="ic"><use href="#i-team"/></svg><span>Shared by ' + U.esc(w.name) + '</span></span>';
   }
 
   function card(h, i) {
@@ -63,6 +88,7 @@
           '<strong class="hcard-name">' + U.esc(info.name) + '</strong>' +
           '<span class="hcard-client">' + (info.client ? U.esc(info.client) : '<em>No client yet</em>') + '</span>' +
           (info.address ? '<span class="hcard-addr">' + U.esc(info.address) + '</span>' : '') +
+          whoLine(h) +
           '<span class="hcard-stats"><span><b>' + h.rooms.length + '</b> ' + (h.rooms.length === 1 ? 'room' : 'rooms') + '</span><span class="hcard-est"><b>' + U.money(est) + '</b>' + tgt + '</span></span>' +
           '<span class="hcard-time">Edited ' + ago(h.updated) + '</span>' +
         '</span>' +
@@ -87,7 +113,7 @@
 
   H.render = function () {
     return store.allHomes().then(function (list) {
-      cache = list; cache.forEach(function (h) { h._est = estimate(h); });
+      cache = list; cache.forEach(function (h) { h._est = estimate(h); h._who = who(h); });
       paint();
       RC.db.estimate().then(function (e) {
         var mem = RC.db.mode === 'memory';
@@ -222,6 +248,7 @@
     el('homesImport').addEventListener('click', function () { el('importFile').click(); });
     el('homesSearch').addEventListener('input', U.debounce(function (e) { query = e.target.value.trim(); paint(); }, 120));
     el('homesSort').addEventListener('change', function (e) { sortBy = e.target.value; paint(); });
+    if (el('homesWho')) el('homesWho').addEventListener('change', function (e) { person = e.target.value; paint(); });
     el('homesStatus').addEventListener('click', function (e) { var b = e.target.closest('[data-hfilter]'); if (!b) return; filter = b.getAttribute('data-hfilter'); paint(); });
     el('homesGrid').addEventListener('click', function (e) {
       var a = e.target.closest('[data-hact]');

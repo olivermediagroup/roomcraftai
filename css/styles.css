@@ -1375,6 +1375,9 @@ body[data-view="homes"] #demoBanner, body[data-view="homes"] #tabBanner, body[da
 .hcard-client { font-size: 13.5px; color: var(--ink-2); }
 .hcard-client em { color: var(--faint); font-style: normal; }
 .hcard-addr { font-size: 12.5px; color: var(--muted); }
+.hcard-who { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+.hcard-who .ic { width: 14px; height: 14px; flex: none; color: var(--brand); }
+.hcard-who small { color: var(--muted); font-size: inherit; }
 .hcard-stats { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
 .hcard-stats b { color: var(--ink); font-weight: 600; font-size: 14px; }
 .hcard-est { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }

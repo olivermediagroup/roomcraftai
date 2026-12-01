@@ -295,10 +295,21 @@ function route_sync(): void {
   /* every home this person may open right now, so a browser can drop homes that were unshared */
   $ids = array_column(rc_q("SELECT h.id FROM rc_homes h WHERE $where AND h.deleted = 0", $args)->fetchAll(), 'id');
   $lib = $u['role'] === 'client' ? null : rc_one('SELECT rev, seq, data FROM rc_library WHERE studio_id = ? AND seq > ?', [$u['studio_id'], $since]);
+  /* who each home belongs to, for the Homes screen. Owners also see which designers a home is shared with. */
+  $who = [];
+  foreach (rc_q("SELECT h.id, h.created_by, u.name FROM rc_homes h LEFT JOIN rc_users u ON u.id = h.created_by WHERE $where AND h.deleted = 0", $args)->fetchAll() as $r) {
+    $who[$r['id']] = ['by' => (int)$r['created_by'], 'name' => (string)($r['name'] ?? ''), 'shared' => []];
+  }
+  if ($u['role'] === 'owner') {
+    foreach (rc_q("SELECT a.home_id, u.name FROM rc_home_access a JOIN rc_users u ON u.id = a.user_id WHERE a.studio_id = ? AND a.role = 'designer' AND u.active = 1 ORDER BY u.name", [$u['studio_id']])->fetchAll() as $r) {
+      if (isset($who[$r['home_id']])) $who[$r['home_id']]['shared'][] = (string)$r['name'];
+    }
+  }
   rc_json([
     'cursor' => $cursor,
     'homes' => $homes,
     'ids' => $ids,
+    'who' => (object)$who,
     'library' => $lib ? ['rev' => (int)$lib['rev'], 'data' => json_decode($lib['data'], true)] : null,
   ]);
 }
