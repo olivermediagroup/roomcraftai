@@ -231,9 +231,12 @@ function rc_next_seq(int $studio): int {
   rc_q('UPDATE rc_studios SET seq = LAST_INSERT_ID(seq + 1) WHERE id = ?', [$studio]);
   return (int)rc_db()->query('SELECT LAST_INSERT_ID()')->fetchColumn();
 }
-/* links point at the app itself, so they work on the test address today and the real domain later */
+/* links point at the app itself, so they work on the test address today and the real domain later.
+   RC_LINK_URL overrides the address used in emailed links: a brand-new domain in a link can get mail
+   silently dropped by Gmail, so links can go through an older address that forwards to the app. */
 function rc_link(string $tok): string {
-  $base = rc_cfg('RC_PUBLIC_URL');
+  $base = rc_cfg('RC_LINK_URL');
+  if ($base === '') $base = rc_cfg('RC_PUBLIC_URL');
   if ($base === '') {
     $host = preg_replace('/[^A-Za-z0-9.:-]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
     $dir = rtrim(str_replace('\\', '/', dirname(dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/api/index.php')))), '/');
