@@ -1612,3 +1612,4 @@ body.gated { overflow: hidden; }
 .bp-3d-grid figcaption { font-size: 11.5px; color: var(--muted); margin-top: 6px; text-align: center; }
 @media (max-width: 640px) { .bp-3d-grid { grid-template-columns: minmax(0, 1fr); } }
 .v3-wrap .plan-legend { padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, .86); top: 16px; }
+.v3-canvas.is-handle { cursor: nwse-resize; }
