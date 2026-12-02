@@ -208,6 +208,7 @@
 
     RC.planner.init();
     RC.walls.init();
+    RC.view3d.init();
     RC.rooms.init();
     RC.palettes.init();
     RC.book.init();

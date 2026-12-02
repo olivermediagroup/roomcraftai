@@ -19,10 +19,10 @@
   <meta name="twitter:title" content="RoomCraft | Design Smarter. Live Better.">
   <meta name="twitter:description" content="Plan rooms to scale, furnish them, try finishes, collect inspiration, and track your budget.">
   <meta name="twitter:image" content="https://roomcraftai.online/assets/og-image.jpg">
-  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261202a">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261202a">
+  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261202b">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261202b">
   <style>.brand-logo{height:48px;width:auto;display:block}</style>
-  <link rel="stylesheet" href="css/styles.css?v=20261202a">
+  <link rel="stylesheet" href="css/styles.css?v=20261202b">
 </head>
 <body class="gated">
   <!-- Icon sprite -->
@@ -61,6 +61,7 @@
       <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></symbol>
       <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
       <symbol id="i-frame" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="1.5"/><path d="M3 15l5-4 4 3 3-2 6 4"/><path d="M9 21h6"/></symbol>
+      <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z"/><path d="M4 7.4l8 4.6 8-4.6"/><path d="M12 12v9.2"/></symbol>
       <symbol id="i-center" viewBox="0 0 24 24"><path d="M12 3v18"/><rect x="6" y="8" width="12" height="8" rx="1.5"/></symbol>
       <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7h8"/></symbol>
       <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
@@ -81,7 +82,7 @@
 
   <header class="topbar">
     <a class="brand" href="#" aria-label="RoomCraft Interior Design Studio home">
-      <img class="brand-logo" src="assets/logo.png?v=20261202a" width="542" height="168" alt="RoomCraft Interior Design Studio">
+      <img class="brand-logo" src="assets/logo.png?v=20261202b" width="542" height="168" alt="RoomCraft Interior Design Studio">
     </a>
 
     <nav class="mainnav" aria-label="Primary">
@@ -307,6 +308,7 @@
           <div class="mode-seg" role="group" aria-label="Planner view">
             <button type="button" data-mode="plan" aria-pressed="true"><svg class="ic"><use href="#i-layout"/></svg>Floor plan</button>
             <button type="button" data-mode="walls" aria-pressed="false"><svg class="ic"><use href="#i-frame"/></svg>Walls</button>
+            <button type="button" data-mode="3d" aria-pressed="false"><svg class="ic"><use href="#i-cube"/></svg>3D view</button>
           </div>
           <div class="wall-picker" id="wallPicker" role="group" aria-label="Choose a wall">
             <button type="button" data-wall="N" aria-pressed="true" title="North wall (top of the plan)">North<em></em></button>
@@ -318,6 +320,18 @@
         <div class="wall-wrap" id="wallWrap">
           <div class="plan-legend"><span class="pill pill-demo xs">Demo</span> <span id="wallCaption">North wall</span></div>
           <div class="wall-view" id="wallView"></div>
+        </div>
+        <div class="v3-wrap" id="v3Wrap">
+          <div class="v3-view" id="v3View"></div>
+          <div class="v3-bar" role="toolbar" aria-label="3D view options">
+            <div class="v3-seg" role="group" aria-label="Camera">
+              <button type="button" data-v3view="dollhouse" aria-pressed="true" title="See the whole room from above, with the near walls lifted away">Dollhouse</button>
+              <button type="button" data-v3view="room" aria-pressed="false" title="Stand in the room at eye level">Eye level</button>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" id="v3Save" title="Save this view to the moodboard and the Design Book"><svg class="ic"><use href="#i-camera"/></svg>Save view</button>
+          </div>
+          <div class="plan-legend"><span class="pill pill-demo xs">Beta</span> Shapes are to scale, not product models</div>
+          <p class="v3-status" id="v3Status" hidden></p>
         </div>
         <div class="plan-wrap" id="planWrap">
           <svg id="plan" class="plan" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top-down floor plan"></svg>
@@ -361,6 +375,7 @@
           </div>
         </div>
         <p class="stage-foot stage-foot-wall">Drag a wall piece to move it, or a corner to resize. The dashed line marks 57 in, the standard center height for art. Snap lines up centers. Arrow keys nudge, Shift moves a full foot.</p>
+        <p class="stage-foot stage-foot-3d">Drag to look around, scroll or pinch to zoom, right-drag or Shift-drag to slide. Edit pieces in Floor plan or Walls and the 3D view follows. Save view adds a picture to the moodboard and the Design Book.</p>
         <p class="stage-foot stage-foot-plan">Drag the round handle to rotate, or a corner to resize (Shift keeps proportions). Click the name below, or double-click a piece, to rename it. Arrow keys nudge the selected piece, Shift moves a full foot.</p>
         </div>
       </section>
@@ -741,7 +756,7 @@
   <!-- Sign-in wall: nothing in the app loads until you are signed in -->
   <section class="gate" id="gate" aria-labelledby="authTitle">
     <div class="gate-card">
-      <img class="gate-logo" src="assets/logo.png?v=20261202a" alt="RoomCraft" width="180" height="48">
+      <img class="gate-logo" src="assets/logo.png?v=20261202b" alt="RoomCraft" width="180" height="48">
       <p class="gate-wait" id="gateWait">Checking your sign-in...</p>
       <form id="authForm" class="auth-modal" novalidate hidden>
         <h3 id="authTitle">Sign in</h3>
@@ -818,22 +833,23 @@
   <input type="file" id="importFile" accept="application/json,.json" hidden>
   <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
-  <script src="js/util.js?v=20261202a"></script>
-  <script src="js/catalog.js?v=20261202a"></script>
-  <script src="js/assets.js?v=20261202a"></script>
-  <script src="js/db.js?v=20261202a"></script>
-  <script src="js/store.js?v=20261202a"></script>
-  <script src="js/planner.js?v=20261202a"></script>
-  <script src="js/walls.js?v=20261202a"></script>
-  <script src="js/rooms.js?v=20261202a"></script>
-  <script src="js/palettes.js?v=20261202a"></script>
-  <script src="js/book.js?v=20261202a"></script>
-  <script src="js/moodboard.js?v=20261202a"></script>
-  <script src="js/budget.js?v=20261202a"></script>
-  <script src="js/dashboard.js?v=20261202a"></script>
-  <script src="js/homes.js?v=20261202a"></script>
-  <script src="js/catalogs.js?v=20261202a"></script>
-  <script src="js/cloud.js?v=20261202a"></script>
-  <script src="js/app.js?v=20261202a"></script>
+  <script src="js/util.js?v=20261202b"></script>
+  <script src="js/catalog.js?v=20261202b"></script>
+  <script src="js/assets.js?v=20261202b"></script>
+  <script src="js/db.js?v=20261202b"></script>
+  <script src="js/store.js?v=20261202b"></script>
+  <script src="js/planner.js?v=20261202b"></script>
+  <script src="js/walls.js?v=20261202b"></script>
+  <script src="js/view3d.js?v=20261202b"></script>
+  <script src="js/rooms.js?v=20261202b"></script>
+  <script src="js/palettes.js?v=20261202b"></script>
+  <script src="js/book.js?v=20261202b"></script>
+  <script src="js/moodboard.js?v=20261202b"></script>
+  <script src="js/budget.js?v=20261202b"></script>
+  <script src="js/dashboard.js?v=20261202b"></script>
+  <script src="js/homes.js?v=20261202b"></script>
+  <script src="js/catalogs.js?v=20261202b"></script>
+  <script src="js/cloud.js?v=20261202b"></script>
+  <script src="js/app.js?v=20261202b"></script>
 </body>
 </html>

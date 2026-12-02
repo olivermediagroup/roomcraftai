@@ -254,7 +254,7 @@
     if (!host) return;
     var s = state(), on = W.active();
     document.getElementById('app').classList.toggle('is-walls', on);
-    U.$$('[data-mode]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === (on ? 'walls' : 'plan'))); });
+    U.$$('[data-mode]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === (s.ui.mode === 'walls' || s.ui.mode === '3d' ? s.ui.mode : 'plan'))); });
     U.$$('[data-wall]', document.getElementById('wallPicker')).forEach(function (b) {
       var w = b.getAttribute('data-wall'), n = (s.walls || []).filter(function (x) { return x.wall === w; }).length;
       b.setAttribute('aria-pressed', String(w === curWall()));
