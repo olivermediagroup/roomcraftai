@@ -1,4 +1,4 @@
-/* RoomCraft AI: your furniture catalogs. "My pieces" plus one catalog per brand, shared by every home.
+/* Design Desk: your furniture catalogs. "My pieces" plus one catalog per brand, shared by every home.
    Pieces come from a spreadsheet (CSV or Excel) or are added by hand. Each one gets a floor plan outline
    drawn from its category at its real size, and an optional product photo for the wall view and the book.
    Trade cost stays with you; rooms, budgets, and the design book use the client price. */
@@ -482,7 +482,7 @@
       ['Arc Floor Lamp', 'LMP-ARC-BR', 'Lighting', '16', '40', '78', '165', '245', 'Brass', '', ''],
       ['Brass Wall Sconce', 'SCN-BR-01', 'Wall Lighting', '6', '7', '12', '58', '95', 'Brass, linen shade', '', ''],
       ['Hand Knotted Rug 8x10', 'RUG-HK-810', 'Rugs', '96', '120', '0.5', '890', '1290', 'Ivory wool', '', '']];
-    U.download('roomcraft-catalog-sample.csv', rows.map(function (r) { return r.map(function (c) { return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n'), 'text/csv');
+    U.download('designdesk-catalog-sample.csv', rows.map(function (r) { return r.map(function (c) { return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n'), 'text/csv');
   }
 
   K.init = function () {

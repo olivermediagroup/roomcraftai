@@ -1,4 +1,4 @@
-/* RoomCraft AI: Homes. The landing screen with every home, plus the new home and home details dialog. */
+/* Design Desk: Homes. The landing screen with every home, plus the new home and home details dialog. */
 (function () {
   'use strict';
   var RC = (window.RC = window.RC || {});
@@ -119,7 +119,7 @@
         var mem = RC.db.mode === 'memory';
         var n = cache.length + (cache.length === 1 ? ' home' : ' homes');
         var cloudNote = RC.cloud && RC.cloud.storageNote(cache.length);
-        el('homesStorage').textContent = RC.db.demo ? 'You are exploring the demo. Nothing here is saved. Sign in to keep your work.' : cloudNote ? cloudNote : mem ? 'This browser is not letting RoomCraft save (often a private window). Export your homes before you close this tab.' :
+        el('homesStorage').textContent = RC.db.demo ? 'You are exploring the demo. Nothing here is saved. Sign in to keep your work.' : cloudNote ? cloudNote : mem ? 'This browser is not letting Design Desk save (often a private window). Export your homes before you close this tab.' :
           n + ' saved in this browser' + (e && e.usage ? ', using ' + (e.usage / 1048576).toFixed(1) + ' MB' : '') + '. Back up all homes from the Project menu to keep a copy elsewhere.';
         el('homesStorage').classList.toggle('warn', mem);
       });
@@ -217,19 +217,19 @@
 
   H.exportHome = function (id) {
     store.exportHome(id).then(function (f) {
-      U.download(U.slug(f.name) + '.roomcraft-home.json', f.text, 'application/json');
+      U.download(U.slug(f.name) + '.designdesk-home.json', f.text, 'application/json');
       U.toast('Home file downloaded');
     }).catch(function () { U.toast('That home could not be exported', 'warn'); });
   };
   H.backup = function () {
     store.exportAll().then(function (text) {
-      U.download('roomcraft-backup-' + new Date().toISOString().slice(0, 10) + '.json', text, 'application/json');
+      U.download('designdesk-backup-' + new Date().toISOString().slice(0, 10) + '.json', text, 'application/json');
       U.toast('Backup of every home downloaded');
     }).catch(function () { U.toast('The backup could not be made', 'warn'); });
   };
   H.importText = function (text) {
     var job;
-    try { job = store.importFile(text); } catch (e) { U.toast('That file is not a RoomCraft home or backup', 'warn'); return; }
+    try { job = store.importFile(text); } catch (e) { U.toast('That file is not a Design Desk home or backup', 'warn'); return; }
     job.then(function (r) {
       var n = r.added.length;
       if (!n) { U.toast(r.skipped ? 'Every home in that backup is already here' : 'Nothing to import in that file', 'warn'); return; }

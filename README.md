@@ -1,4 +1,4 @@
-# RoomCraft AI
+# Design Desk (formerly RoomCraft AI)
 
 A browser-based interior design studio. Plan a room to scale, drag in furniture, set wall and floor finishes, collect inspiration on a moodboard, and track the budget as you go.
 
@@ -35,7 +35,7 @@ To test on a phone, run the server, connect the phone to the same Wi-Fi, and ope
 
 ## Accounts and sync (your own server)
 
-RoomCraft includes a small PHP API in `api/` that runs on the same xCloud site. The app sits behind a sign-in wall: nothing opens until you sign in, and the server only returns the homes your account may open.
+Design Desk includes a small PHP API in `api/` that runs on the same xCloud site. The app sits behind a sign-in wall: nothing opens until you sign in, and the server only returns the homes your account may open.
 
 - **Who sees what.** Owners see every home in the studio. Designers see the homes they created plus homes an owner shares with them (Share button on a home card). Catalogs and palettes are shared by the whole studio. A `client` role is reserved for the client portal: clients will see only the homes they are invited to, read only.
 - **Demo.** "Explore the demo" on the sign-in screen opens a sample home in memory only. Nothing is read from or saved to the browser.
@@ -46,7 +46,7 @@ RoomCraft includes a small PHP API in `api/` that runs on the same xCloud site. 
 - **Designers.** The owner opens **Team and invites** from the account menu, enters a designer's email, and the invite is emailed to them. The link also shows on screen to copy. Links work once and expire after 7 days.
 - **Owners.** A studio can have several owners. In Team and invites, use **Make owner** or **Make designer** next to a person. To hand the studio over, make the new person an owner, then step down. The server never lets the last owner be demoted.
 - **Forgot password.** "Forgot password?" on the sign-in screen emails a reset link (rate limited, and the answer is the same whether or not the email has an account). The owner can also send a sign-in link from Team and invites.
-- **Email.** Sent through Resend's API. Set `RC_RESEND_KEY` and `RC_MAIL_FROM` (for example `RoomCraft <notifications@mail.example.com>`) in the site's `.env`. Without them, links are shown on screen to copy and Forgot password tells people to ask the owner.
+- **Email.** Sent through Resend's API. Set `RC_RESEND_KEY` and `RC_MAIL_FROM` (for example `Design Desk <notifications@mail.example.com>`) in the site's `.env`. Without them, links are shown on screen to copy and Forgot password tells people to ask the owner.
 - **Sync.** Homes, catalogs, palettes, and photos save to the account and stay in the browser as an offline copy. Changes made offline sync when the connection returns. If the same home is changed in two places, the later save is kept as a separate "(conflict copy)" home, so nothing is lost.
 - **Sign out** removes the browser's copy. The account keeps everything.
 - **Security.** Passwords are hashed, sessions are random tokens stored only as keyed hashes, cookies are HttpOnly and SameSite, sign-in and link attempts are rate limited, and every home, library, and photo request is checked against the signed-in person's studio on the server, and every home request against the homes that person may open (owner, creator, or shared).
@@ -159,7 +159,7 @@ To add a piece, copy an entry, give it a new `type`, and adjust the rest. It app
 
 ### Look and feel (`css/styles.css`)
 
-Brand colors, radii, shadows, and fonts are CSS variables at the top of the file under `:root`. A "RoomCraft brand layer" block at the end of the file applies the gradient to buttons, the nav, totals, and meters.
+Brand colors, radii, shadows, and fonts are CSS variables at the top of the file under `:root`. A "Design Desk brand layer" block at the end of the file applies the gradient to buttons, the nav, totals, and meters.
 
 | Token | Value | Use |
 | --- | --- | --- |

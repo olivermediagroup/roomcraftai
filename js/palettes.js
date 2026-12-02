@@ -1,4 +1,4 @@
-/* RoomCraft AI: your own color palettes. Import from swatch files, images, pasted colors, share links, or a palette API.
+/* Design Desk: your own color palettes. Import from swatch files, images, pasted colors, share links, or a palette API.
    Palettes live in a library shared by every home, and travel in exported home files and backups.
    API keys stay in this browser only and are never written to the project file. */
 (function () {

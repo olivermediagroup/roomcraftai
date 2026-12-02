@@ -1,4 +1,4 @@
-/* RoomCraft AI: the sign-in wall, and sync to your own server (api/ on the same site).
+/* Design Desk: the sign-in wall, and sync to your own server (api/ on the same site).
    Nothing in the app loads until you sign in (or choose the demo, which runs in memory only).
    Once signed in, the browser keeps a copy of the homes you may open, so the app still works offline;
    every save is queued and sent to your account when the server can be reached. */
@@ -262,7 +262,7 @@
       show(err.offline ? 'offline' : 'error');
       clearTimeout(retryTimer);
       retryTimer = setTimeout(C.sync, Math.min(120000, 5000 * Math.pow(2, failures - 1)));
-      if (!err.offline && window.console) console.warn('RoomCraft sync:', err.message);
+      if (!err.offline && window.console) console.warn('Design Desk sync:', err.message);
     }).then(function () {
       running = null;
       if (again) { again = false; return C.sync(); }
@@ -373,7 +373,7 @@
     var notes = {
       signin: again401 || 'Sign in to open your homes, catalogs, and client work.',
       setup: 'This is the first account on this server. It becomes the studio owner, who can invite designers.',
-      invite: 'You were invited to RoomCraft. Choose a password to finish setting up your account.',
+      invite: 'You were invited to Design Desk. Choose a password to finish setting up your account.',
       reset: 'Choose a new password for your account.',
       forgot: 'Enter the email you sign in with. We will send you a link to choose a new password.'
     };
@@ -402,7 +402,7 @@
     if (st && st.user && st.user.email) el('authEmail').value = st.user.email;
   }
   C.openSignIn = function () {
-    if (!available) { U.toast('Sign-in needs the RoomCraft server. Open the app from its web address.', 'warn'); return; }
+    if (!available) { U.toast('Sign-in needs the Design Desk server. Open the app from its web address.', 'warn'); return; }
     reauth('');
   };
   function openJoin(tok) {
@@ -420,7 +420,7 @@
   };
   function check() {
     gateView('wait');
-    if (location.protocol === 'file:') { gateMessage('RoomCraft needs its server', 'Open RoomCraft from its web address to sign in. You can still explore the demo here.', false); return; }
+    if (location.protocol === 'file:') { gateMessage('Design Desk needs its server', 'Open Design Desk from its web address to sign in. You can still explore the demo here.', false); return; }
     call('GET', 'health').then(function (h) {
       if (!h || h.ok !== true) throw new Error('no server');
       health = h; available = true;
@@ -434,7 +434,7 @@
       /* the server is out of reach. A browser that was signed in before may keep working on its own copy. */
       return RC.db.open().then(function () { return RC.db.getMeta('cloud'); }).catch(function () { return null; }).then(function (old) {
         var can = !!(old && old.user);
-        gateMessage('Can’t reach RoomCraft', (err && err.offline ? 'You look to be offline.' : 'The server did not answer.') +
+        gateMessage('Can’t reach Design Desk', (err && err.offline ? 'You look to be offline.' : 'The server did not answer.') +
           (can ? ' You can keep working on the copy in this browser; it syncs when you are back online.' : ' Check your connection and try again.'), can);
       });
     });
@@ -465,7 +465,7 @@
     call('POST', 'forgot', { email: email }).then(function () {
       setAuthMode('signin');
       el('authEmail').value = email;
-      el('authNote').textContent = 'If ' + email + ' has a RoomCraft account, a link to choose a new password is on its way. Check your inbox and spam folder. The link works once, for 7 days.';
+      el('authNote').textContent = 'If ' + email + ' has a Design Desk account, a link to choose a new password is on its way. Check your inbox and spam folder. The link works once, for 7 days.';
     }, function (err) {
       el('authErr').textContent = err.offline ? 'Could not reach the server. Check your connection.' : err.message || 'That did not work';
       el('authErr').hidden = false;

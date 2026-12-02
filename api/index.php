@@ -1,5 +1,5 @@
 <?php
-/* RoomCraft AI server API. One entry point: api/?r=<route>
+/* Design Desk server API. One entry point: api/?r=<route>
    Nothing but health, sign-in and join links works without a session. Every home, library and photo
    request is scoped to the signed-in person's studio, and homes further to the ones that person may open:
    owners see every home, designers see homes they created or were given, clients only homes they are invited to. */
@@ -49,7 +49,7 @@ try {
     default: rc_fail(404, 'not_found', 'Unknown request.');
   }
 } catch (Throwable $e) {
-  error_log('RoomCraft API: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+  error_log('Design Desk API: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
   rc_fail(500, 'server_error', 'Something went wrong on the server.');
 }
 
@@ -179,17 +179,17 @@ function route_reset_link(): void {
 function mail_link(string $kind, string $email, string $name, string $link, array $by): bool {
   if (!rc_mail_on()) return false;
   $studio = rc_one('SELECT name FROM rc_studios WHERE id = ?', [$by['studio_id']]);
-  $studio = $studio ? $studio['name'] : 'RoomCraft';
+  $studio = $studio ? $studio['name'] : 'Design Desk';
   $hi = $name !== '' ? 'Hi ' . $name . ',' : 'Hi,';
   if ($kind === 'invite') {
-    [$html, $text] = rc_mail_layout('Join ' . $studio . ' on RoomCraft', [$hi, $by['name'] . ' invited you to design with ' . $studio . ' on RoomCraft. Choose a password to finish setting up your account.'],
+    [$html, $text] = rc_mail_layout('Join ' . $studio . ' on Design Desk', [$hi, $by['name'] . ' invited you to design with ' . $studio . ' on Design Desk. Choose a password to finish setting up your account.'],
       'Accept the invite', $link, 'This link works once and expires in ' . RC_TOKEN_DAYS . ' days. If you were not expecting it, you can ignore this email.');
-    return rc_mail($email, $by['name'] . ' invited you to ' . $studio . ' on RoomCraft', $html, $text);
+    return rc_mail($email, $by['name'] . ' invited you to ' . $studio . ' on Design Desk', $html, $text);
   }
   $self = (int)$by['id'] === (int)(rc_one('SELECT id FROM rc_users WHERE email = ?', [$email])['id'] ?? 0);
-  [$html, $text] = rc_mail_layout('Set a new password', [$hi, $self ? 'Someone asked to reset the password for your RoomCraft account. Use the button below to choose a new one.' : $by['name'] . ' sent you a sign-in link for ' . $studio . ' on RoomCraft. Use it to choose a new password.'],
+  [$html, $text] = rc_mail_layout('Set a new password', [$hi, $self ? 'Someone asked to reset the password for your Design Desk account. Use the button below to choose a new one.' : $by['name'] . ' sent you a sign-in link for ' . $studio . ' on Design Desk. Use it to choose a new password.'],
     'Choose a new password', $link, 'This link works once and expires in ' . RC_TOKEN_DAYS . ' days. If you did not ask for it, ignore this email and your password stays the same.');
-  return rc_mail($email, 'Your RoomCraft sign-in link', $html, $text);
+  return rc_mail($email, 'Your Design Desk sign-in link', $html, $text);
 }
 
 /* forgot password: the answer is the same whether or not the email has an account */
@@ -327,7 +327,7 @@ function route_home_put(): void {
   $b = json_decode($raw, true);
   if (!is_array($b) || !is_array($b['data'] ?? null)) rc_fail(400, 'bad_json', 'The request was not valid JSON.');
   $data = $b['data'];
-  if (($data['id'] ?? '') !== $id || !is_array($data['rooms'] ?? null)) rc_fail(400, 'bad_home', 'That is not a RoomCraft home.');
+  if (($data['id'] ?? '') !== $id || !is_array($data['rooms'] ?? null)) rc_fail(400, 'bad_home', 'That is not a Design Desk home.');
   $base = (int)($b['base'] ?? 0);
   $db = rc_db(); $db->beginTransaction();
   $cur = rc_one('SELECT rev, deleted FROM rc_homes WHERE studio_id = ? AND id = ? FOR UPDATE', [$u['studio_id'], $id]);

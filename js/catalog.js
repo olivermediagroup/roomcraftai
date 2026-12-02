@@ -1,4 +1,4 @@
-/* RoomCraft AI: demo furniture catalog, paint colors, floor finishes, styles.
+/* Design Desk: demo furniture catalog, paint colors, floor finishes, styles.
    Everything in this file is DEMO data. Names, prices, and sizes are illustrative
    estimates and do not represent real products or retailers. */
 (function () {

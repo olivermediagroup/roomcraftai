@@ -1,6 +1,6 @@
 /* =====================================================================
-   RoomCraft AI: design system
-   RoomCraft brand: primary purple #6A11CB, secondary purple #9D35C2,
+   Design Desk: design system
+   Design Desk brand: primary purple #6A11CB, secondary purple #9D35C2,
    accent orange #FF7A3D, text #1F1F1F, light background #F5F5F7.
    Montserrat for headings and UI, Roboto for body text. Floating panels.
    ===================================================================== */
@@ -951,7 +951,7 @@ body.is-palette-dragging, body.is-palette-dragging * { cursor: grabbing !importa
 .plan-wrap.is-dragging .rs-handle { cursor: inherit; }
 
 /* =====================================================================
-   RoomCraft brand layer (brand guide colors and type)
+   Design Desk brand layer (brand guide colors and type)
    ===================================================================== */
 body {
   background:

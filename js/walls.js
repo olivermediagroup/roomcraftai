@@ -1,4 +1,4 @@
-/* RoomCraft AI: wall elevations. Each wall is drawn head-on, to scale, in inches.
+/* Design Desk: wall elevations. Each wall is drawn head-on, to scale, in inches.
    Wall pieces (art, TVs, screens, shelves) store: wall (N, E, S, W), x (center along the wall,
    measured from the viewer's left), y (center height off the floor), optional w and h. */
 (function () {

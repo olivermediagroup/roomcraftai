@@ -1,4 +1,4 @@
-/* RoomCraft AI: storage adapter. One place that knows where data lives.
+/* Design Desk: storage adapter. One place that knows where data lives.
    Today it is the browser's IndexedDB (homes, shared library, photos as files).
    When you sign in, RC.cloud listens to every write here and syncs it to your account. */
 (function () {

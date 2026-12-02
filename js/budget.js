@@ -1,4 +1,4 @@
-/* RoomCraft AI: budget calculator */
+/* Design Desk: budget calculator */
 (function () {
   'use strict';
   var RC = (window.RC = window.RC || {});

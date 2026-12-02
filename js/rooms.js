@@ -1,4 +1,4 @@
-/* RoomCraft AI: rooms in the design book. Header switcher, add room dialog, room actions. */
+/* Design Desk: rooms in the design book. Header switcher, add room dialog, room actions. */
 (function () {
   'use strict';
   var RC = (window.RC = window.RC || {});
