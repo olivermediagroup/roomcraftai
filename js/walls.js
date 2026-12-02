@@ -161,7 +161,7 @@
     var it = { id: U.uid('wl'), type: type, wall: wall, x: x == null ? L / 2 + (s.walls.filter(function (w) { return w.wall === wall; }).length % 4) * 6 : x, y: y == null ? Math.min(y0, H - d.h / 2 - 2) : y, color: null };
     clamp(it);
     selectedId = it.id;
-    store.update(function (st) { st.walls.push(it); st.ui.mode = 'walls'; st.ui.wall = wall; st.ui.sample = false; }, { reason: 'items' });
+    store.update(function (st) { st.walls.push(it); if (st.ui.mode !== '3d') st.ui.mode = 'walls'; st.ui.wall = wall; st.ui.sample = false; }, { reason: 'items' });
     U.toast(d.name + ' added to the ' + W.name(wall).toLowerCase() + (d.price ? ' at ' + U.money(RC.budget.unitPrice(type)) : ''));
     return it;
   };
@@ -188,6 +188,18 @@
   W.recolor = function (id, color, history) {
     var it = find(id); if (!it) return;
     store.update(function () { it.color = color; }, { reason: 'items', history: history });
+  };
+  /* live move used by the 3D view while dragging: no history, no redraw */
+  W.place = function (id, x, y) {
+    var it = find(id); if (!it) return null;
+    if (state().ui.snap) {
+      var L = wallLen(state(), it.wall);
+      x = Math.round(x); y = Math.round(y);
+      if (Math.abs(x - L / 2) < 3) x = L / 2;
+      if (!isScreen(def(it)) && Math.abs(y - EYE) < 2.5) y = EYE;
+    }
+    it.x = x; it.y = y; clamp(it);
+    return it;
   };
   W.nudge = function (id, dx, dy) {
     var it = find(id); if (!it) return;
@@ -233,7 +245,7 @@
   function updateBar(it) {
     var bar = document.getElementById('wallbar');
     if (!bar) return;
-    if (!it || !W.active()) { bar.hidden = true; return; }
+    if (!it || !(W.active() || state().ui.mode === '3d')) { bar.hidden = true; return; }
     var d = def(it), z = size(it), s = state(), b = below(s, it), tips = [];
     bar.hidden = false;
     document.getElementById('wbThumb').innerHTML = C.thumb(it.type, it.color || d.color);
@@ -260,7 +272,7 @@
       b.setAttribute('aria-pressed', String(w === curWall()));
       b.querySelector('em').textContent = n ? n : '';
     });
-    if (!on) { updateBar(null); return; }
+    if (!on) { updateBar(s.ui.mode === '3d' && selectedId ? find(selectedId) : null); return; }
     if (selectedId && !find(selectedId)) selectedId = null;
     host.innerHTML = W.svg(s, curWall(), { interactive: true, selectedId: selectedId, grid: s.ui.grid, labels: s.ui.labels, cls: 'wall-svg' });
     svg = host.querySelector('svg');
@@ -331,7 +343,7 @@
   }
 
   function onKey(e) {
-    if (U.isTyping(e) || !selectedId || !W.active()) return;
+    if (U.isTyping(e) || !selectedId || !(W.active() || state().ui.mode === '3d')) return;
     if (!document.getElementById('app').matches('[data-view="design"]') || document.querySelector('dialog[open]')) return;
     var step = e.shiftKey ? 12 : 1, k = e.key;
     if (k === 'ArrowLeft') W.nudge(selectedId, -step, 0);
