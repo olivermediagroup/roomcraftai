@@ -51,7 +51,7 @@ Design Desk includes a small PHP API in `api/` that runs on the same xCloud site
 - **Sign out** removes the browser's copy. The account keeps everything.
 - **Security.** Passwords are hashed, sessions are random tokens stored only as keyed hashes, cookies are HttpOnly and SameSite, sign-in and link attempts are rate limited, and every home, library, and photo request is checked against the signed-in person's studio on the server, and every home request against the homes that person may open (owner, creator, or shared).
 
-Server settings live in the site's `.env` (never in this repo): `RC_DB_HOST`, `RC_DB_NAME`, `RC_DB_USER`, `RC_DB_PASS`, `RC_APP_KEY` (64 random hex characters), `RC_SETUP_CODE`, and optionally `RC_PUBLIC_URL` once the app has its own domain. Opened from a file or a plain static server, only the demo is available.
+Server settings live in the site's `.env` (never in this repo): `RC_DB_HOST`, `RC_DB_NAME`, `RC_DB_USER`, `RC_DB_PASS`, `RC_APP_KEY` (64 random hex characters), `RC_SETUP_CODE`, and optionally `RC_PUBLIC_URL` once the app has its own domain. `RC_LINK_URL` (optional) sets the address used in invite and sign-in links; point it at an older address that forwards to the app while a new domain builds email reputation. Opened from a file or a plain static server, only the demo is available.
 
 ## Homes, backups, and resetting
 
