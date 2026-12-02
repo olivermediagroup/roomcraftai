@@ -69,6 +69,12 @@
       (note ? '<h3>Design direction</h3><p class="bp-note">' + U.esc(note.text) + '</p>' : '') +
       '<h3>Budget</h3><dl class="bp-budget"><dt>Furniture and decor</dt><dd>' + U.money(r.furniture) + '</dd><dt>Finishes</dt><dd>' + U.money(r.finishes) + '</dd><dt>Other and tax</dt><dd>' + U.money(r.extras + r.tax) + '</dd><dt class="t">Total</dt><dd class="t">' + U.money(r.total) + '</dd>' +
       (r.target ? '<dt>Target</dt><dd>' + U.money(r.target) + '</dd>' : '') + '</dl></div></div>';
+    var views = (s.mood || []).filter(function (m) { return m.tag === '3D view' && m.src; }).slice(0, 4);
+    if (views.length) {
+      html += '<section class="bp-3d"><h3>3D views</h3><div class="bp-3d-grid">' + views.map(function (m) {
+        return '<figure><img src="' + U.esc(RC.assets.resolveSrc(m.src)) + '" alt="' + U.esc(m.title || '3D view') + '"><figcaption>' + U.esc(m.title || '3D view') + '</figcaption></figure>';
+      }).join('') + '</div></section>';
+    }
     if (wallIds.length) {
       html += '<section class="bp-walls"><h3>Wall elevations</h3><div class="bp-wall-grid">' + wallIds.map(function (w) {
         return '<figure>' + RC.walls.svg(s, w, { book: true, guides: true, cls: 'book-wall', uid: 'bk' + s.id }) + '<figcaption>' + RC.walls.name(w) + ', ' + U.ft(RC.walls.len(s, w)) + ' wide</figcaption></figure>';
@@ -103,7 +109,7 @@
     html += '<section class="mp-pal"><h3>Palette</h3><ul class="bp-pal mp-pal-row">' + cols.map(function (c) { return '<li><i style="background:' + c.c + '"></i><span>' + U.esc(c.n) + '</span><code>' + c.c + '</code></li>'; }).join('') + '</ul></section>';
     if (notes.length) html += '<section class="mp-notes"><h3>Design direction</h3>' + notes.map(function (m) { return '<div class="mp-note">' + (m.title ? '<strong>' + U.esc(m.title) + '</strong>' : '') + '<p>' + U.esc(m.text) + '</p></div>'; }).join('') + '</section>';
     if (visual.length) html += '<section class="mp-vis"><h3>Inspiration and materials</h3><div class="mp-grid">' + visual.map(function (m) {
-      return '<figure class="mp-card mp-' + m.kind + '"><div class="mp-img"><img src="' + U.esc(RC.assets.resolveSrc(m.src)) + '" alt="' + U.esc(m.title || '') + '"></div><figcaption><strong>' + U.esc(m.title || KIND[m.kind]) + '</strong><small>' + KIND[m.kind] + (m.demo ? ', demo' : '') + '</small></figcaption></figure>';
+      return '<figure class="mp-card mp-' + m.kind + '"><div class="mp-img"><img src="' + U.esc(RC.assets.resolveSrc(m.src)) + '" alt="' + U.esc(m.title || '') + '"></div><figcaption><strong>' + U.esc(m.title || KIND[m.kind]) + '</strong><small>' + (m.tag === '3D view' ? '3D view' : KIND[m.kind]) + (m.demo ? ', demo' : '') + '</small></figcaption></figure>';
     }).join('') + '</div></section>';
     if (colorCards.length) html += '<section class="mp-cols"><h3>Colors</h3><div class="mp-colgrid">' + colorCards.map(function (m) {
       return '<figure class="mp-col"><i style="background:' + m.color + '"></i><figcaption><strong>' + U.esc(m.title || C.paintName(m.color)) + '</strong><code>' + U.normHex(m.color) + '</code></figcaption></figure>';

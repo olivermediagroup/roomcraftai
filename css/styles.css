@@ -1583,3 +1583,30 @@ body.gated { overflow: hidden; }
 .share-row.is-fixed { background: var(--surface-2); }
 .gate form.auth-modal { display: grid; gap: 12px; }
 .gate form.auth-modal h3, .gate form.auth-modal .muted { margin: 0; }
+
+/* ---------- 3D view ---------- */
+.v3-wrap { display: none; position: relative; height: clamp(440px, calc(100vh - 376px), 1060px); border-radius: 24px; overflow: hidden; background: #ECEAF3; box-shadow: inset 0 0 0 1px var(--line); touch-action: none; }
+.app.is-3d .v3-wrap { display: block; }
+.app.is-3d .plan-wrap, .app.is-3d .wall-wrap, .app.is-3d #selbar, .app.is-3d #wallbar { display: none !important; }
+.app.is-3d .wall-picker { visibility: hidden; }
+.v3-view, .v3-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.v3-canvas { cursor: grab; touch-action: none; }
+.v3-canvas.is-dragging { cursor: grabbing; }
+.v3-bar { position: absolute; top: 12px; right: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.v3-seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, .86); border: 1px solid var(--line); backdrop-filter: blur(6px); }
+.v3-seg button { height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); font-weight: 600; font-size: 12.5px; }
+.v3-seg button[aria-pressed="true"] { background: #FFFFFF; color: var(--clay); box-shadow: var(--shadow-sm); }
+.v3-wrap .plan-legend { pointer-events: none; }
+.v3-status { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: var(--ink-2); font-weight: 600; background: #ECEAF3; }
+.v3-status[hidden] { display: none; }
+.stage-foot-3d { display: none; }
+.app.is-3d .stage-foot-3d { display: block; }
+.app.is-3d .stage-foot-plan, .app.is-3d .stage-foot-wall { display: none; }
+@media (max-width: 640px) { .v3-bar { left: 12px; right: 12px; justify-content: space-between; } .v3-wrap .plan-legend { display: none; } }
+.bp-3d { margin-top: 26px; break-inside: avoid; }
+.bp-3d-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; }
+.bp-3d-grid figure { margin: 0; }
+.bp-3d-grid img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 12px; display: block; border: 1px solid var(--line); }
+.bp-3d-grid figcaption { font-size: 11.5px; color: var(--muted); margin-top: 6px; text-align: center; }
+@media (max-width: 640px) { .bp-3d-grid { grid-template-columns: minmax(0, 1fr); } }
+.v3-wrap .plan-legend { padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, .86); top: 16px; }

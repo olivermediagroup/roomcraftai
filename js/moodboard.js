@@ -4,7 +4,7 @@
   var RC = (window.RC = window.RC || {});
   var U = RC.U, C = RC.catalog, A = RC.assets, store = RC.store;
   var M = (RC.mood = {});
-  var FILTERS = ['All', 'Inspiration', 'Material', 'Color', 'Note'];
+  var FILTERS = ['All', 'Inspiration', '3D view', 'Material', 'Color', 'Note'];
   var board;
 
   function upd(fn) { store.update(fn, { history: false, reason: 'mood' }); }
@@ -64,7 +64,7 @@
   M.render = function () {
     var s = store.state, f = s.ui.moodFilter || 'All';
     var counts = {}; s.mood.forEach(function (m) { counts[m.tag] = (counts[m.tag] || 0) + 1; });
-    document.getElementById('moodFilters').innerHTML = FILTERS.map(function (x) {
+    document.getElementById('moodFilters').innerHTML = FILTERS.filter(function (x) { return x !== '3D view' || counts[x] || f === x; }).map(function (x) {
       var n = x === 'All' ? s.mood.length : (counts[x] || 0);
       return '<button class="chip' + (x === f ? ' is-on' : '') + '" data-filter="' + x + '">' + (x === 'Note' ? 'Style notes' : x) + ' <span>' + n + '</span></button>';
     }).join('');
