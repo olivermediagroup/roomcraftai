@@ -9,7 +9,7 @@
   var V = (RC.view3d = {});
 
   var T3, renderer, scene, camera, host, wrap, roomGroup, floorMesh, ceilMesh, wallGroups = {}, itemGroups = {}, loading = null, failed = false;
-  var selHelper = null, ray = null, moving = null;
+  var selHelper = null, handles = null, ray = null, moving = null;
   var orbit = { theta: 0, phi: 1, radius: 400, target: null };
   var preset = 'dollhouse', dirty = true, raf = 0, lastKey = '', floorKey = '', floorTex = null;
   var WALL_T = 5;
@@ -447,6 +447,14 @@
     }
     return null;
   }
+  function pickHandle(e) {
+    if (!handles || !handles.children.length) return null;
+    if (!ray) ray = new T3.Raycaster();
+    placeCamera();
+    ray.setFromCamera(ndc(e), camera);
+    var hits = ray.intersectObjects(handles.children, true);
+    return hits.length ? hits[0].object.userData : null;
+  }
   function selected() {
     var w = RC.walls.selected && RC.walls.selected();
     if (w && RC.walls.find(w)) return { kind: 'wall', id: w };
@@ -463,6 +471,7 @@
   function highlight() {
     if (!scene) return;
     if (selHelper) { scene.remove(selHelper); selHelper.geometry.dispose(); selHelper = null; }
+    if (handles) { scene.remove(handles); disposeTree(handles); handles = null; }
     var sel = selected();
     if (!sel || !roomGroup) { request(); return; }
     var box3 = new T3.Box3();
@@ -476,7 +485,45 @@
     selHelper = new T3.Box3Helper(box3, new T3.Color('#FF7A3D'));
     selHelper.material.depthTest = false; selHelper.material.transparent = true; selHelper.renderOrder = 10;
     scene.add(selHelper);
+    addHandles(sel);
     request();
+  }
+
+  /* resize handles: corners of the footprint (furniture) or of the face (wall pieces), plus a height handle on furniture */
+  var handleMat = null, heightMat = null, rimMat = null;
+  function handleDot(m, pos, data) {
+    var r = U.clamp(orbit.radius * 0.011, 1.6, 6);
+    var o = new T3.Mesh(new T3.SphereGeometry(r, 16, 12), m);
+    o.position.copy(pos); o.renderOrder = 11; o.userData = data;
+    handles.add(o);
+  }
+  function addHandles(sel) {
+    if (!handleMat) {
+      handleMat = new T3.MeshBasicMaterial({ color: '#FFFFFF', depthTest: false, transparent: true });
+      heightMat = new T3.MeshBasicMaterial({ color: '#6A11CB', depthTest: false, transparent: true });
+      rimMat = new T3.MeshBasicMaterial({ color: '#FF7A3D', depthTest: false, transparent: true });
+    }
+    handles = new T3.Group(); handles.renderOrder = 11;
+    if (sel.kind === 'item') {
+      var it = RC.planner.find(sel.id), d = it && C.byType[it.type]; if (!it || !d) return;
+      var z = RC.planner.size(it), h = it.h || d.h || 30, a = (it.rot || 0) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a);
+      var top = d.layer === 0 ? 1 : h;
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (k) {
+        var lx = k[0] * z.w / 2, ly = k[1] * z.d / 2;
+        handleDot(handleMat, new T3.Vector3(it.x + lx * c - ly * sn, top, it.y + lx * sn + ly * c), { handle: 'corner', sx: k[0], sy: k[1] });
+      });
+      if (d.layer !== 0) handleDot(heightMat, new T3.Vector3(it.x, h + U.clamp(orbit.radius * 0.03, 4, 14), it.y), { handle: 'height' });
+    } else {
+      var w = RC.walls.find(sel.id), g = w && wallGroups[w.wall]; if (!w || !g) return;
+      var wz = RC.walls.size(w), dep = Math.max(0.6, C.byType[w.type].d || 1.5);
+      g.updateMatrixWorld();
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (k) {
+        var p = new T3.Vector3(w.x + k[0] * wz.w / 2, w.y + k[1] * wz.h / 2, WALL_T + dep + 1).applyMatrix4(g.matrixWorld);
+        handleDot(handleMat, p, { handle: 'wcorner', sx: k[0], sy: k[1] });
+      });
+    }
+    handles.children.forEach(function (o) { var ring = new T3.Mesh(new T3.SphereGeometry(o.geometry.parameters.radius * 1.35, 16, 12), rimMat); ring.renderOrder = 10; ring.userData = o.userData; o.add(ring); });
+    scene.add(handles);
   }
   V.highlight = highlight;
   /* where a room point (inches) lands on screen, in client pixels */
@@ -518,8 +565,54 @@
     if (!q) return null;
     return { kind: 'wall', id: hit.id, wall: w.wall, dx: w.x - q.x, dy: w.y - q.y };
   }
+  function startResize(e, hd) {
+    var sel = selected(); if (!sel) return null;
+    if (sel.kind === 'item') {
+      var it = RC.planner.find(sel.id), d = C.byType[it.type], z = RC.planner.size(it), h = it.h || d.h || 30;
+      if (hd.handle === 'height') {
+        var dir = new T3.Vector3(); camera.getWorldDirection(dir); dir.y = 0;
+        if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
+        dir.normalize();
+        return { kind: 'height', id: it.id, x: it.x, y: it.y, w: z.w, d: z.d, plane: new T3.Plane().setFromNormalAndCoplanarPoint(dir.negate(), new T3.Vector3(it.x, 0, it.y)) };
+      }
+      return { kind: 'size', id: it.id, ox: it.x, oy: it.y, a: (it.rot || 0) * Math.PI / 180, sx: hd.sx, sy: hd.sy, fx: -hd.sx * z.w / 2, fy: -hd.sy * z.d / 2, top: d.layer === 0 ? 1 : h, h: it.h, ratio: z.w / z.d };
+    }
+    var w = RC.walls.find(sel.id), wz = RC.walls.size(w);
+    return { kind: 'wsize', id: w.id, wall: w.wall, fu: w.x - hd.sx * wz.w / 2, fv: w.y - hd.sy * wz.h / 2, sx: hd.sx, sy: hd.sy, ratio: wz.w / wz.h, keep: RC.walls.keepsRatio(w) };
+  }
+  function doResize(e) {
+    var m = moving, snap = state().ui.snap, step = snap ? 3 : 1, it, g;
+    if (m.kind === 'height') {
+      ray.setFromCamera(ndc(e), camera);
+      var hp = new T3.Vector3(); if (!ray.ray.intersectPlane(m.plane, hp)) return;
+      var cur = RC.planner.find(m.id);
+      it = RC.planner.setBox(m.id, cur.x, cur.y, m.w, m.d, Math.round(hp.y / (snap ? 1 : 0.5)) * (snap ? 1 : 0.5));
+    } else if (m.kind === 'size') {
+      var p = floorPoint(e, m.top); if (!p) return;
+      var c = Math.cos(m.a), sn = Math.sin(m.a), dx = p.x - m.ox, dy = p.z - m.oy;
+      var lx = dx * c + dy * sn, ly = -dx * sn + dy * c;
+      var w = Math.round((lx - m.fx) * m.sx / step) * step, d = Math.round((ly - m.fy) * m.sy / step) * step;
+      w = Math.max(6, w); d = Math.max(6, d);
+      if (e.shiftKey) { if (w / d > m.ratio) d = Math.max(6, Math.round(w / m.ratio)); else w = Math.max(6, Math.round(d * m.ratio)); }
+      var mx = m.fx + m.sx * w / 2, my = m.fy + m.sy * d / 2;
+      it = RC.planner.setBox(m.id, m.ox + mx * c - my * sn, m.oy + mx * sn + my * c, w, d, m.h);
+    } else {
+      var q = wallPoint(e, m.wall); if (!q) return;
+      var ww = Math.abs(q.x - m.fu), hh = Math.abs(q.y - m.fv);
+      if (m.keep || e.shiftKey) { if (ww / hh > m.ratio) hh = ww / m.ratio; else ww = hh * m.ratio; }
+      if (snap && !m.keep) { ww = Math.round(ww); hh = Math.round(hh); }
+      if (RC.walls.setBox(m.id, Math.round((m.fu + m.sx * ww / 2) * 2) / 2, Math.round((m.fv + m.sy * hh / 2) * 2) / 2, ww, hh)) rebuildWall(m.wall);
+      highlight(); return;
+    }
+    if (!it) return;
+    g = itemGroups[m.id];
+    if (g) { roomGroup.remove(g); disposeTree(g); }
+    g = piece(it); itemGroups[m.id] = g; roomGroup.add(g);
+    highlight();
+  }
   function doMove(e) {
     var m = moving;
+    if (m.resize) { doResize(e); return; }
     if (m.kind === 'item') {
       var p = floorPoint(e, m.y); if (!p) return;
       var it = RC.planner.place(m.id, p.x + m.dx, p.z + m.dz), g = itemGroups[m.id];
@@ -534,6 +627,10 @@
     var m = moving; moving = null;
     renderer.domElement.classList.remove('is-moving');
     if (m && m.started) { store.persist(); store.emit('items'); }
+    if (m && m.started && m.resize) {
+      if (m.kind === 'wsize') { var w = RC.walls.find(m.id), wz = w && RC.walls.size(w); if (w) U.toast(RC.walls.label(w) + ' resized to ' + U.ftin(wz.w) + ' x ' + U.ftin(wz.h)); }
+      else { var it = RC.planner.find(m.id), z = it && RC.planner.size(it), d = it && C.byType[it.type]; if (it) U.toast(RC.planner.label(it) + ' is now ' + U.ftin(z.w) + ' x ' + U.ftin(z.d) + ', ' + U.ftin(it.h || d.h) + ' high'); }
+    }
   }
 
   function bindControls(el) {
@@ -548,6 +645,8 @@
       down = { x: e.clientX, y: e.clientY, hit: null };
       if (e.button === 2 || e.shiftKey || e.ctrlKey || e.metaKey) { mode = 'pan'; }
       else {
+        var hd = pickHandle(e), rs = hd && startResize(e, hd);
+        if (rs) { rs.resize = true; moving = rs; mode = 'move'; down.hit = true; el.classList.add('is-dragging'); return; }
         var hit = pick(e);
         down.hit = hit;
         if (hit) {
@@ -596,7 +695,7 @@
     var hoverRaf = 0;
     function hover(e) {
       if (hoverRaf || e.pointerType === 'touch') return;
-      hoverRaf = requestAnimationFrame(function () { hoverRaf = 0; el.classList.toggle('is-over', !!pick(e)); });
+      hoverRaf = requestAnimationFrame(function () { hoverRaf = 0; var hd = pickHandle(e); el.classList.toggle('is-handle', !!hd); el.classList.toggle('is-over', !hd && !!pick(e)); });
     }
   }
   function zoom(f) {

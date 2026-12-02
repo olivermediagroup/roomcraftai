@@ -229,8 +229,8 @@
     var nm = document.getElementById('selName');
     nm.placeholder = d.name;
     if (document.activeElement !== nm || nm.getAttribute('data-for') !== it.id) { nm.value = label(it); nm.setAttribute('data-for', it.id); }
-    var resized = !!(it.w || it.d);
-    document.getElementById('selMeta').textContent = U.ftin(z.w) + ' x ' + U.ftin(z.d) + (resized ? ' (resized)' : '') + '  |  ' + U.money(price) + '  |  ' + (d.brand ? d.brand + (d.sku ? ' ' + d.sku : '') : 'Demo item');
+    var resized = !!(it.w || it.d || it.h);
+    document.getElementById('selMeta').textContent = U.ftin(z.w) + ' x ' + U.ftin(z.d) + (it.h ? ', ' + U.ftin(it.h) + ' high' : '') + (resized ? ' (resized)' : '') + '  |  ' + U.money(price) + '  |  ' + (d.brand ? d.brand + (d.sku ? ' ' + d.sku : '') : 'Demo item');
     document.getElementById('selReset').hidden = !resized;
     var ci = document.getElementById('selColor');
     ci.value = U.normHex(col).toLowerCase();
@@ -286,7 +286,7 @@
   };
   P.resetSize = function (id) {
     var it = findItem(id); if (!it) return;
-    store.update(function () { delete it.w; delete it.d; clampItem(it); }, { reason: 'items' });
+    store.update(function () { delete it.w; delete it.d; delete it.h; clampItem(it); }, { reason: 'items' });
     U.toast(label(it) + ' back to catalog size');
   };
   P.rename = function (id, text, history) {
@@ -304,6 +304,16 @@
   P.place = function (id, x, y) {
     var it = findItem(id); if (!it) return null;
     if (store.state.ui.snap) { x = U.round(x, 3); y = U.round(y, 3); }
+    it.x = x; it.y = y; clampItem(it);
+    return it;
+  };
+  /* live resize used by the 3D view: footprint, center and height. Catalog sizes are not stored. */
+  P.setBox = function (id, x, y, w, d, h) {
+    var it = findItem(id); if (!it) return null;
+    var base = def(it), room = store.state.room, maxW = Math.max(room.width, room.length);
+    w = U.clamp(w, MIN_SIZE, maxW); d = U.clamp(d, MIN_SIZE, maxW);
+    if (w === base.w && d === base.d) { delete it.w; delete it.d; } else { it.w = w; it.d = d; }
+    if (h != null) { h = U.clamp(Math.round(h), 1, room.height); if (h === base.h) delete it.h; else it.h = h; }
     it.x = x; it.y = y; clampItem(it);
     return it;
   };

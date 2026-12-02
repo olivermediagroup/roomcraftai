@@ -38,7 +38,7 @@
       else if (wall === 'S') { dist = R.length - y2; u1 = R.width - x2; u2 = R.width - x1; }
       else { dist = x1; u1 = R.length - y2; u2 = R.length - y1; }
       if (dist > NEAR) return;
-      out.push({ it: it, d: d, u1: u1, u2: u2, h: d.h || 30, dist: Math.max(0, dist) });
+      out.push({ it: it, d: d, u1: u1, u2: u2, h: it.h || d.h || 30, dist: Math.max(0, dist) });
     });
     return out.sort(function (a, b) { return b.dist - a.dist; });
   };
@@ -198,6 +198,17 @@
       if (Math.abs(x - L / 2) < 3) x = L / 2;
       if (!isScreen(def(it)) && Math.abs(y - EYE) < 2.5) y = EYE;
     }
+    it.x = x; it.y = y; clamp(it);
+    return it;
+  };
+  W.keepsRatio = function (it) { return keepsRatio(def(it)); };
+  /* live resize used by the 3D view */
+  W.setBox = function (id, x, y, w, h) {
+    var it = find(id); if (!it) return null;
+    var d = def(it), s = state(), L = wallLen(s, it.wall), H = s.room.height;
+    w = U.clamp(w, MIN, L); h = U.clamp(h, d.art === 'shelf' || d.art === 'soundbar' ? 1 : MIN, H);
+    it.w = Math.round(w * 10) / 10; it.h = Math.round(h * 10) / 10;
+    if (Math.abs(it.w - d.w) < 0.3 && Math.abs(it.h - d.h) < 0.3) { delete it.w; delete it.h; }
     it.x = x; it.y = y; clamp(it);
     return it;
   };
