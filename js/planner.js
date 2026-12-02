@@ -299,6 +299,14 @@
     var nm = document.getElementById('selName');
     if (nm && !document.getElementById('selbar').hidden) { nm.focus(); nm.select(); }
   };
+  /* live move used by the 3D view while dragging: no history, no redraw. The caller persists on release. */
+  P.find = findItem;
+  P.place = function (id, x, y) {
+    var it = findItem(id); if (!it) return null;
+    if (store.state.ui.snap) { x = U.round(x, 3); y = U.round(y, 3); }
+    it.x = x; it.y = y; clampItem(it);
+    return it;
+  };
   P.nudge = function (id, dx, dy) {
     var it = findItem(id); if (!it) return;
     store.update(function () { it.x += dx; it.y += dy; clampItem(it); }, { reason: 'items' });

@@ -8,7 +8,8 @@
   var U = RC.U, C = RC.catalog, store = RC.store;
   var V = (RC.view3d = {});
 
-  var T3, renderer, scene, camera, host, wrap, roomGroup, floorMesh, ceilMesh, wallGroups = {}, loading = null, failed = false;
+  var T3, renderer, scene, camera, host, wrap, roomGroup, floorMesh, ceilMesh, wallGroups = {}, itemGroups = {}, loading = null, failed = false;
+  var selHelper = null, ray = null, moving = null;
   var orbit = { theta: 0, phi: 1, radius: 400, target: null };
   var preset = 'dollhouse', dirty = true, raf = 0, lastKey = '', floorKey = '', floorTex = null;
   var WALL_T = 5;
@@ -229,6 +230,7 @@
     }
     g.position.set(it.x, 0, it.y);
     g.rotation.y = -(it.rot || 0) * Math.PI / 180;
+    g.userData.itemId = it.id;
     return g;
   }
 
@@ -278,7 +280,9 @@
     });
     base.forEach(function (sp) { if (sp[1] - sp[0] > 0.5) { var m = box(sp[1] - sp[0], 4, 0.6, bb, (sp[0] + sp[1]) / 2, 2, WALL_T + 0.3); m.castShadow = false; g.add(m); } });
     /* openings: glass and trim for windows, trim for doorways */
+    function tag(from, id) { for (var k = from; k < g.children.length; k++) g.children[k].userData.wallId = id; }
     holes.forEach(function (o) {
+      var n0 = g.children.length;
       var w = o.u2 - o.u1, h = o.v2 - o.v1, cx = (o.u1 + o.u2) / 2, cy = (o.v1 + o.v2) / 2, trim = mat(o.it.color || C.byType[o.it.type].color, { rough: 0.6 });
       if (o.it.type === 'window') {
         var glass = box(w, h, 0.4, mat('#BFD8E6', { rough: 0.05, metal: 0.1, opacity: 0.35 }), cx, cy, WALL_T / 2); glass.castShadow = false; g.add(glass);
@@ -289,11 +293,13 @@
       g.add(box(w + 5, 2.5, 0.8, trim, cx, o.v2 + 1.25, WALL_T + 0.4));
       g.add(box(2.5, h, 0.8, trim, o.u1 - 1.25, cy, WALL_T + 0.4));
       g.add(box(2.5, h, 0.8, trim, o.u2 + 1.25, cy, WALL_T + 0.4));
+      tag(n0, o.it.id);
     });
     /* art, TVs, shelves and lights hung on the room side */
     pieces.forEach(function (w) {
       if (w.type === 'window' || w.type === 'doorway') return;
       var d = C.byType[w.type]; if (!d) return;
+      var n0 = g.children.length;
       var z = RC.walls.size(w), dep = Math.max(0.6, d.d || 1.5), col = w.color || d.color, art = d.art, m, k;
       var face = WALL_T + dep / 2;
       if (art === 'tv' || art === 'screen') {
@@ -318,7 +324,9 @@
       } else {
         g.add(box(z.w, z.h, dep, mat(col), w.x, w.y, face));
       }
+      tag(n0, w.id);
     });
+    g.userData.wall = id;
     return g;
   }
 
@@ -382,7 +390,9 @@
     roomGroup.add(ceilMesh);
     wallGroups = {};
     RC.walls.list.forEach(function (w) { wallGroups[w.id] = buildWall(s, w.id); roomGroup.add(wallGroups[w.id]); });
-    s.items.forEach(function (it) { var p = piece(it); if (p) roomGroup.add(p); });
+    itemGroups = {};
+    s.items.forEach(function (it) { var p = piece(it); if (p) { itemGroups[it.id] = p; roomGroup.add(p); } });
+    highlight();
     orbit.target.set(R.width / 2, Math.min(R.height * 0.35, 40), R.length / 2);
     request();
   }
@@ -416,25 +426,153 @@
     if (ceilMesh) ceilMesh.visible = p.y < R.height - 1 && p.x > 0 && p.x < R.width && p.z > 0 && p.z < R.length;
   }
 
+  /* ---------- picking, selection and dragging pieces ---------- */
+  function ndc(e) {
+    var r = renderer.domElement.getBoundingClientRect();
+    return new T3.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  }
+  function shown(o) { for (; o; o = o.parent) if (!o.visible) return false; return true; }
+  function pick(e) {
+    if (!ray) ray = new T3.Raycaster();
+    placeCamera();
+    ray.setFromCamera(ndc(e), camera);
+    var hits = ray.intersectObjects(roomGroup.children, true);
+    for (var i = 0; i < hits.length; i++) {
+      var o = hits[i].object;
+      if (!shown(o)) continue;
+      if (o.userData.wallId) return { kind: 'wall', id: o.userData.wallId, point: hits[i].point };
+      for (var p = o; p && p !== roomGroup; p = p.parent) if (p.userData.itemId) return { kind: 'item', id: p.userData.itemId, point: hits[i].point };
+      if (o === ceilMesh || o.material === undefined) continue;
+      return null; /* a wall, the floor or the ceiling is in front */
+    }
+    return null;
+  }
+  function selected() {
+    var w = RC.walls.selected && RC.walls.selected();
+    if (w && RC.walls.find(w)) return { kind: 'wall', id: w };
+    var p = RC.planner.selected();
+    if (p && RC.planner.find(p)) return { kind: 'item', id: p };
+    return null;
+  }
+  function select(sel) {
+    if (sel && sel.kind === 'item') { if (RC.walls.selected()) RC.walls.select(null); RC.planner.select(sel.id); }
+    else if (sel && sel.kind === 'wall') { if (RC.planner.selected()) RC.planner.select(null); RC.walls.select(sel.id); }
+    else { if (RC.planner.selected()) RC.planner.select(null); if (RC.walls.selected()) RC.walls.select(null); }
+    highlight();
+  }
+  function highlight() {
+    if (!scene) return;
+    if (selHelper) { scene.remove(selHelper); selHelper.geometry.dispose(); selHelper = null; }
+    var sel = selected();
+    if (!sel || !roomGroup) { request(); return; }
+    var box3 = new T3.Box3();
+    if (sel.kind === 'item') { if (!itemGroups[sel.id]) return; box3.setFromObject(itemGroups[sel.id]); }
+    else {
+      var found = false;
+      Object.keys(wallGroups).forEach(function (k) { wallGroups[k].children.forEach(function (m) { if (m.userData.wallId === sel.id) { box3.expandByObject(m); found = true; } }); });
+      if (!found) return;
+    }
+    box3.expandByScalar(1.2);
+    selHelper = new T3.Box3Helper(box3, new T3.Color('#FF7A3D'));
+    selHelper.material.depthTest = false; selHelper.material.transparent = true; selHelper.renderOrder = 10;
+    scene.add(selHelper);
+    request();
+  }
+  V.highlight = highlight;
+  /* where a room point (inches) lands on screen, in client pixels */
+  V.screenPoint = function (x, y, z) {
+    if (!renderer) return null;
+    placeCamera(); camera.updateMatrixWorld();
+    var v = new T3.Vector3(x, y, z).project(camera), r = renderer.domElement.getBoundingClientRect();
+    return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+  };
+
+  function floorPoint(e, y) {
+    ray.setFromCamera(ndc(e), camera);
+    var hit = new T3.Vector3();
+    return ray.ray.intersectPlane(new T3.Plane(new T3.Vector3(0, 1, 0), -(y || 0)), hit) ? hit : null;
+  }
+  function wallPoint(e, wallId) {
+    var g = wallGroups[wallId]; if (!g) return null;
+    ray.setFromCamera(ndc(e), camera);
+    g.updateMatrixWorld();
+    var n = new T3.Vector3(0, 0, 1).applyQuaternion(g.quaternion), o = new T3.Vector3(0, 0, WALL_T).applyMatrix4(g.matrixWorld);
+    var hit = new T3.Vector3();
+    if (!ray.ray.intersectPlane(new T3.Plane().setFromNormalAndCoplanarPoint(n, o), hit)) return null;
+    return g.worldToLocal(hit);
+  }
+  function rebuildWall(id) {
+    var old = wallGroups[id]; if (!old) return;
+    var vis = old.visible;
+    roomGroup.remove(old); disposeTree(old);
+    wallGroups[id] = buildWall(state(), id); wallGroups[id].visible = vis;
+    roomGroup.add(wallGroups[id]);
+  }
+  function startMove(e, hit) {
+    if (hit.kind === 'item') {
+      var it = RC.planner.find(hit.id), y = Math.max(0, Math.min(hit.point.y, 30));
+      var p = floorPoint(e, y); if (!it || !p) return null;
+      return { kind: 'item', id: hit.id, y: y, dx: it.x - p.x, dz: it.y - p.z };
+    }
+    var w = RC.walls.find(hit.id), q = w && wallPoint(e, w.wall);
+    if (!q) return null;
+    return { kind: 'wall', id: hit.id, wall: w.wall, dx: w.x - q.x, dy: w.y - q.y };
+  }
+  function doMove(e) {
+    var m = moving;
+    if (m.kind === 'item') {
+      var p = floorPoint(e, m.y); if (!p) return;
+      var it = RC.planner.place(m.id, p.x + m.dx, p.z + m.dz), g = itemGroups[m.id];
+      if (it && g) g.position.set(it.x, 0, it.y);
+    } else {
+      var q = wallPoint(e, m.wall); if (!q) return;
+      if (RC.walls.place(m.id, q.x + m.dx, q.y + m.dy)) rebuildWall(m.wall);
+    }
+    highlight();
+  }
+  function endMove() {
+    var m = moving; moving = null;
+    renderer.domElement.classList.remove('is-moving');
+    if (m && m.started) { store.persist(); store.emit('items'); }
+  }
+
   function bindControls(el) {
-    var pts = {}, mode = null, last = null, pinch = 0;
+    var pts = {}, mode = null, last = null, pinch = 0, down = null;
     el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     el.addEventListener('pointerdown', function (e) {
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       var n = Object.keys(pts).length;
-      mode = n > 1 ? 'pinch' : (e.button === 2 || e.shiftKey || e.ctrlKey || e.metaKey) ? 'pan' : 'orbit';
       last = { x: e.clientX, y: e.clientY };
-      if (mode === 'pinch') pinch = pinchDist();
+      if (n > 1) { if (moving) endMove(); mode = 'pinch'; pinch = pinchDist(); return; }
+      down = { x: e.clientX, y: e.clientY, hit: null };
+      if (e.button === 2 || e.shiftKey || e.ctrlKey || e.metaKey) { mode = 'pan'; }
+      else {
+        var hit = pick(e);
+        down.hit = hit;
+        if (hit) {
+          select(hit);
+          moving = startMove(e, hit);
+          mode = moving ? 'move' : 'orbit';
+        } else mode = 'orbit';
+      }
       el.classList.add('is-dragging');
     });
     el.addEventListener('pointermove', function (e) {
+      if (!mode && !Object.keys(pts).length) { hover(e); return; }
       if (!pts[e.pointerId] || !mode) return;
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (mode === 'pinch') {
         var dd = pinchDist(); if (pinch && dd) zoom(pinch / dd); pinch = dd; return;
       }
       var dx = e.clientX - last.x, dy = e.clientY - last.y; last = { x: e.clientX, y: e.clientY };
+      if (mode === 'move') {
+        if (!moving.started) {
+          if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 3) return;
+          moving.started = true; store.checkpoint(); el.classList.add('is-moving');
+        }
+        doMove(e); request(); return;
+      }
       if (mode === 'orbit') {
         orbit.theta -= dx * 0.006;
         orbit.phi = U.clamp(orbit.phi - dy * 0.005, 0.08, 1.55);
@@ -442,14 +580,24 @@
       request();
     });
     function end(e) {
+      if (!pts[e.pointerId]) return;
       delete pts[e.pointerId];
-      if (!Object.keys(pts).length) { mode = null; el.classList.remove('is-dragging'); }
-      else if (mode === 'pinch') { mode = 'orbit'; var k = Object.keys(pts)[0]; last = { x: pts[k].x, y: pts[k].y }; }
+      if (!Object.keys(pts).length) {
+        if (mode === 'move') endMove();
+        else if (mode === 'orbit' && down && !down.hit && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 4) select(null);
+        mode = null; down = null; el.classList.remove('is-dragging');
+      } else if (mode === 'pinch') { mode = 'orbit'; var k = Object.keys(pts)[0]; last = { x: pts[k].x, y: pts[k].y }; }
     }
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
+    el.addEventListener('pointerleave', function () { el.classList.remove('is-over'); });
     el.addEventListener('wheel', function (e) { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
     function pinchDist() { var k = Object.keys(pts); if (k.length < 2) return 0; return Math.hypot(pts[k[0]].x - pts[k[1]].x, pts[k[0]].y - pts[k[1]].y); }
+    var hoverRaf = 0;
+    function hover(e) {
+      if (hoverRaf || e.pointerType === 'touch') return;
+      hoverRaf = requestAnimationFrame(function () { hoverRaf = 0; el.classList.toggle('is-over', !!pick(e)); });
+    }
   }
   function zoom(f) {
     var R = state().room, span = Math.max(R.width, R.length, R.height);
@@ -521,7 +669,8 @@
     if (!host) return;
     U.$$('[data-v3view]').forEach(function (b) { b.addEventListener('click', function () { V.view(b.getAttribute('data-v3view')); }); });
     document.getElementById('v3Save').addEventListener('click', V.save);
-    store.subscribe(function (s, reason) { if (reason === 'mood' || reason === 'book') return; V.render(); });
+    store.subscribe(function (s, reason) { if (reason === 'mood' || reason === 'book') return; if (!moving) V.render(); });
+    document.addEventListener('rc:select', function () { if (V.active() && renderer) highlight(); });
     V.render();
   };
 })();
