@@ -543,10 +543,10 @@
         var self = u.id === me.user.id;
         return '<li class="team-row' + (u.active ? '' : ' is-off') + '"><div><strong>' + U.esc(u.name) + (self ? ' (you)' : '') + '</strong><small>' + U.esc(u.email) + ' · ' + (u.role === 'owner' ? 'Owner' : 'Designer') + (u.active ? ' · last sign-in ' + fmtDate(u.last_login) : ' · removed') + '</small></div>' +
           '<div class="team-acts">' + (u.active ? '<button class="btn btn-sm btn-ghost" type="button" data-tact="role" data-role="' + (u.role === 'owner' ? 'designer' : 'owner') + '" data-id="' + u.id + '">' + (u.role === 'owner' ? (self ? 'Step down to designer' : 'Make designer') : 'Make owner') + '</button>' : '') +
-          (self ? '' : '<button class="btn btn-sm" type="button" data-tact="reset" data-id="' + u.id + '">' + (u.active ? 'Sign-in link' : 'Restore') + '</button>' + (u.active ? '<button class="btn btn-sm btn-ghost danger" type="button" data-tact="remove" data-id="' + u.id + '">Remove</button>' : '')) + '</div></li>';
+          (self ? '' : '<button class="btn btn-sm" type="button" data-tact="reset" data-id="' + u.id + '" title="' + (u.active ? 'Email them a fresh link to set a password and sign in' : 'Restore access and send a sign-in link') + '">' + (u.active ? 'Send sign-in link' : 'Restore') + '</button>' + (u.active ? '<button class="btn btn-sm btn-ghost danger" type="button" data-tact="remove" data-id="' + u.id + '">Remove</button>' : '')) + '</div></li>';
       });
       t.invites.forEach(function (i) {
-        rows.push('<li class="team-row is-pending"><div><strong>' + U.esc(i.name || i.email) + '</strong><small>' + U.esc(i.email) + ' · invited, link expires ' + fmtDate(i.expires) + '</small></div><div class="team-acts"><button class="btn btn-sm btn-ghost" type="button" data-tact="revoke" data-id="' + U.esc(i.id) + '">Cancel invite</button></div></li>');
+        rows.push('<li class="team-row is-pending"><div><strong>' + U.esc(i.name || i.email) + '</strong><small>' + U.esc(i.email) + ' · invited, link expires ' + fmtDate(i.expires) + '</small></div><div class="team-acts"><button class="btn btn-sm" type="button" data-tact="resend" data-email="' + U.esc(i.email) + '" data-name="' + U.esc(i.name || '') + '">Resend invite</button><button class="btn btn-sm btn-ghost" type="button" data-tact="revoke" data-id="' + U.esc(i.id) + '">Cancel invite</button></div></li>');
       });
       el('teamList').innerHTML = '<ul class="team-list">' + rows.join('') + '</ul>';
     }, function (err) { el('teamList').innerHTML = '<p class="warn-text">' + U.esc(err.message) + '</p>'; });
@@ -573,6 +573,15 @@
           el('dlgTeam').close(); U.toast('You are now a designer on this studio');
         }, function (err) { U.toast(err.message, 'warn'); });
       });
+    }
+    if (a === 'resend') {
+      /* a new link replaces the old one, so the earlier email stops working */
+      var em = b.getAttribute('data-email'); b.disabled = true;
+      call('POST', 'invite', { email: em, name: b.getAttribute('data-name') || '' }).then(function (r) {
+        showLink(r.link, r.emailed ? 'Invite emailed again to ' + em + '. The earlier link no longer works. This one works once, for 7 days.' : 'New invite link for ' + em + '. The email did not go out, so copy this and send it yourself. It works once, for 7 days.');
+        U.toast(r.emailed ? 'Invite sent again' : 'New invite link ready');
+        renderTeam();
+      }, function (err) { b.disabled = false; U.toast(err.message, 'warn'); });
     }
     if (a === 'revoke') call('POST', 'invite/revoke', { id: id }).then(renderTeam, function (err) { U.toast(err.message, 'warn'); });
   }
