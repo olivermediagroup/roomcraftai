@@ -1,4 +1,4 @@
-/* RoomCraft AI: demo design assets (material swatches, inspiration illustrations,
+/* Design Desk: demo design assets (material swatches, inspiration illustrations,
    sample room). All artwork is generated vector art made for this demo. */
 (function () {
   'use strict';

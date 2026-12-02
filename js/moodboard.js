@@ -1,4 +1,4 @@
-/* RoomCraft AI: moodboard (images, materials, colors, notes) */
+/* Design Desk: moodboard (images, materials, colors, notes) */
 (function () {
   'use strict';
   var RC = (window.RC = window.RC || {});

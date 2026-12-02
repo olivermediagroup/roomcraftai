@@ -1,4 +1,4 @@
-/* RoomCraft AI: design book. A printable set of pages covering every room in the project. */
+/* Design Desk: design book. A printable set of pages covering every room in the project. */
 (function () {
   'use strict';
   var RC = (window.RC = window.RC || {});
@@ -127,7 +127,7 @@
     });
     var anyDemo = rooms.some(function (s) { return s.items.concat(s.walls || []).some(function (it) { var d = C.byType[it.type]; return d && d.demo && !d.ref; }); });
     var date = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-    var cover = '<article class="book-page cover-page"><img class="cover-logo" src="assets/logo.png" alt="RoomCraft Interior Design Studio">' +
+    var cover = '<article class="book-page cover-page"><img class="cover-logo" src="assets/logo.png" alt="Design Desk Interior Design Studio">' +
       '<p class="eyebrow">Design book</p><h1>' + U.esc(bk.title || 'Home Design Book') + '</h1>' +
       (bk.client ? '<p class="cover-client">Prepared for ' + U.esc(bk.client) + '</p>' : '') +
       (bk.address ? '<p class="cover-address">' + U.esc(bk.address) + '</p>' : '') +

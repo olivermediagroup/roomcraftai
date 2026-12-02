@@ -1,4 +1,4 @@
-/* RoomCraft AI: 2D room planner. SVG based, units are inches.
+/* Design Desk: 2D room planner. SVG based, units are inches.
    Uses Pointer Events so mouse, pen, and touch share one code path. */
 (function () {
   'use strict';
@@ -504,7 +504,7 @@
       ctx.fillStyle = '#2E2A25'; ctx.font = '600 22px Georgia, serif';
       ctx.fillText(s.room.name + '  |  ' + U.ft(s.room.width) + ' x ' + U.ft(s.room.length), 24, 30);
       ctx.fillStyle = '#7A7065'; ctx.font = '15px Helvetica, Arial, sans-serif';
-      ctx.fillText('RoomCraft  |  Demo furniture shown for illustration', 24, H - 18);
+      ctx.fillText('Design Desk  |  Demo furniture shown for illustration', 24, H - 18);
       cv.toBlob(function (b) { U.download(U.slug(s.room.name) + '-floor-plan.png', b); U.toast('Floor plan exported'); }, 'image/png');
     };
     img.onerror = function () { U.toast('Could not export the image in this browser', 'warn'); };

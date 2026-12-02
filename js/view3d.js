@@ -1,4 +1,4 @@
-/* RoomCraft AI: 3D view. Builds the active room in 3D from the floor plan and wall elevations:
+/* Design Desk: 3D view. Builds the active room in 3D from the floor plan and wall elevations:
    walls with door and window openings, paint, flooring, ceiling, and every piece as a simple shape at its real size.
    three.js loads only the first time the 3D view opens. Units are inches: x runs along the plan's width,
    z down the plan's length (north wall at z = 0), y is height off the floor. */

@@ -1,4 +1,4 @@
-/* RoomCraft AI: dashboard side panel (summary, preview, items, assistant tips) */
+/* Design Desk: dashboard side panel (summary, preview, items, assistant tips) */
 (function () {
   'use strict';
   var RC = (window.RC = window.RC || {});

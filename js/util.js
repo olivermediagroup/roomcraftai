@@ -1,4 +1,4 @@
-/* RoomCraft AI: shared helpers */
+/* Design Desk: shared helpers */
 (function () {
   'use strict';
   var RC = (window.RC = window.RC || {});

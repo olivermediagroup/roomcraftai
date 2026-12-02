@@ -1,4 +1,4 @@
-/* RoomCraft AI: state, homes, saving (through RC.db), undo and redo */
+/* Design Desk: state, homes, saving (through RC.db), undo and redo */
 (function () {
   'use strict';
   var RC = (window.RC = window.RC || {});
@@ -55,7 +55,7 @@
   var STATUSES = ['Concept', 'In progress', 'Presented', 'Approved', 'Archived'];
   store.STATUSES = STATUSES;
 
-  function bookDefaults() { return { title: 'Home Design Book', designer: 'RoomCraft Interior Design Studio', notes: '' }; }
+  function bookDefaults() { return { title: 'Home Design Book', designer: 'Design Desk Interior Design Studio', notes: '' }; }
   function infoDefaults() { return { name: 'New home', client: '', address: '', contact: '', notes: '', status: 'Concept', target: null }; }
   function nowIso() { return new Date().toISOString(); }
 
@@ -363,7 +363,7 @@
     var src = !id || (store.project && store.project.id === id) ? store.flush().then(function () { return store.project; }) : RC.db.getHome(id);
     var home;
     return src.then(function (h) { return inlineImages(hydrateHome(h)); }).then(function (h) { home = h; return inlineCatalogs(catalogsFor([h])); }).then(function (cats) {
-      return { name: home.info.name, text: JSON.stringify({ app: 'RoomCraft AI', kind: 'home', version: 3, exported: nowIso(), home: home, palettes: store.library.palettes, catalogs: cats }, null, 2) };
+      return { name: home.info.name, text: JSON.stringify({ app: 'Design Desk', kind: 'home', version: 3, exported: nowIso(), home: home, palettes: store.library.palettes, catalogs: cats }, null, 2) };
     });
   };
   store.exportAll = function () {
@@ -371,7 +371,7 @@
       return Promise.all(list.map(function (h) { return inlineImages(hydrateHome(h)); }));
     }).then(function (homes) {
       return inlineCatalogs(store.library.catalogs).then(function (cats) {
-        return JSON.stringify({ app: 'RoomCraft AI', kind: 'backup', version: 3, exported: nowIso(), homes: homes, palettes: store.library.palettes, catalogs: cats, demoOn: store.library.demoOn }, null, 2);
+        return JSON.stringify({ app: 'Design Desk', kind: 'backup', version: 3, exported: nowIso(), homes: homes, palettes: store.library.palettes, catalogs: cats, demoOn: store.library.demoOn }, null, 2);
       });
     });
   };
@@ -382,7 +382,7 @@
     else if (o && o.kind === 'home' && o.home) list = [o.home];
     else {
       var proj = o && o.project ? o.project : o;
-      if (!proj || !(proj.room || (Array.isArray(proj.rooms) && proj.rooms.length))) throw new Error('Not a RoomCraft file');
+      if (!proj || !(proj.room || (Array.isArray(proj.rooms) && proj.rooms.length))) throw new Error('Not a Design Desk file');
       list = [proj];
     }
     var palAdded = mergePalettes(o.palettes || (o.project && o.project.palettes) || o.palettes), pieces = 0;

@@ -1,4 +1,4 @@
-/* RoomCraft AI: app shell, navigation, room setup, furniture panel, colors */
+/* Design Desk: app shell, navigation, room setup, furniture panel, colors */
 (function () {
   'use strict';
   var RC = (window.RC = window.RC || {});
@@ -27,8 +27,8 @@
     app._enterT = setTimeout(function () { if (target) target.classList.toggle('is-entering', false); }, 1400);
     if (v === 'design') requestAnimationFrame(function () { RC.planner.render(); RC.walls.render(); });
     if (v === 'book') RC.book.render();
-    if (v === 'homes') { RC.homes.render(); document.title = 'Homes | RoomCraft'; }
-    else if (store.state) document.title = (store.state.room.name || 'Room') + ', ' + store.project.info.name + ' | RoomCraft';
+    if (v === 'homes') { RC.homes.render(); document.title = 'Homes | Design Desk'; }
+    else if (store.state) document.title = (store.state.room.name || 'Room') + ', ' + store.project.info.name + ' | Design Desk';
     requestAnimationFrame(app.moveNavIndicator);
     window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
   };
@@ -88,7 +88,7 @@
     var st2 = C.styleById[r.style];
     document.getElementById('stageStyle').textContent = st2 ? st2.name : 'Custom style';
     document.getElementById('stageMeta').textContent = U.ft(r.width) + ' by ' + U.ft(r.length) + ', ' + Math.round(area) + ' square feet, ' + U.ft(r.height) + ' ceiling';
-    if (app.view() !== 'homes') document.title = (r.name || 'Room') + ', ' + store.project.info.name + ' | RoomCraft';
+    if (app.view() !== 'homes') document.title = (r.name || 'Room') + ', ' + store.project.info.name + ' | Design Desk';
   }
   function setVal(id, v) { var el = document.getElementById(id); if (document.activeElement !== el) el.value = v; }
 
@@ -199,7 +199,7 @@
       return store.boot(first.home).then(function () { start(first, g); });
     }).catch(function (err) {
       document.body.classList.add('is-ready');
-      U.toast('RoomCraft could not open its saved data in this browser', 'warn');
+      U.toast('Design Desk could not open its saved data in this browser', 'warn');
       if (window.console) console.error(err);
     });
   };

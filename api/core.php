@@ -1,5 +1,5 @@
 <?php
-/* RoomCraft AI server: config, database, sessions, rate limits.
+/* Design Desk server: config, database, sessions, rate limits.
    Loaded only by api/index.php. Secrets live in the site's .env file, never in the repo. */
 declare(strict_types=1);
 if (!defined('RC_API')) { http_response_code(404); exit; }
@@ -76,7 +76,7 @@ function rc_db(): PDO {
       PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false,
     ]);
   } catch (Throwable $e) {
-    error_log('RoomCraft DB: ' . $e->getMessage());
+    error_log('Design Desk DB: ' . $e->getMessage());
     rc_fail(503, 'db_down', 'The server database is not reachable.');
   }
   rc_migrate($pdo);
@@ -249,7 +249,7 @@ function rc_mail(string $to, string $subject, string $html, string $text): bool 
   if (!rc_mail_on() || !rc_valid_email($to)) return false;
   $payload = json_encode(['from' => rc_cfg('RC_MAIL_FROM'), 'to' => [$to], 'subject' => $subject, 'html' => $html, 'text' => $text], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
   $url = rc_cfg('RC_RESEND_URL', 'https://api.resend.com/emails');
-  $headers = ['Authorization: Bearer ' . rc_cfg('RC_RESEND_KEY'), 'Content-Type: application/json', 'User-Agent: RoomCraft/1.0'];
+  $headers = ['Authorization: Bearer ' . rc_cfg('RC_RESEND_KEY'), 'Content-Type: application/json', 'User-Agent: DesignDesk/1.0'];
   $code = 0; $body = '';
   if (function_exists('curl_init')) {
     $c = curl_init($url);
@@ -262,7 +262,7 @@ function rc_mail(string $to, string $subject, string $html, string $text): bool 
     $body = (string)@file_get_contents($url, false, $ctx);
     if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) $code = (int)$m[1];
   }
-  if ($code < 200 || $code >= 300) { error_log('RoomCraft mail: HTTP ' . $code . ' ' . mb_substr($body, 0, 300)); return false; }
+  if ($code < 200 || $code >= 300) { error_log('Design Desk mail: HTTP ' . $code . ' ' . mb_substr($body, 0, 300)); return false; }
   return true;
 }
 /* one plain, branded layout for every message: a greeting, a few lines, one button */
@@ -272,7 +272,7 @@ function rc_mail_layout(string $title, array $lines, string $button, string $lin
   $html = '<!doctype html><html><body style="margin:0;background:#F5F5F7;font-family:Roboto,Helvetica,Arial,sans-serif">'
     . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F5F7;padding:32px 16px"><tr><td align="center">'
     . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border-radius:18px;padding:32px 28px">'
-    . '<tr><td><p style="margin:0 0 20px;font-family:Montserrat,Helvetica,Arial,sans-serif;font-weight:700;font-size:18px;color:#6A11CB">RoomCraft</p>'
+    . '<tr><td><p style="margin:0 0 20px;font-family:Montserrat,Helvetica,Arial,sans-serif;font-weight:700;font-size:18px;color:#6A11CB">Design Desk</p>'
     . '<h1 style="margin:0 0 16px;font-family:Montserrat,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;color:#1F1F1F">' . $e($title) . '</h1>' . $p
     . '<p style="margin:22px 0"><a href="' . $e($link) . '" style="display:inline-block;background:#6A11CB;background-image:linear-gradient(100deg,#6A11CB,#9D35C2 48%,#FF7A3D);color:#FFFFFF;text-decoration:none;font-weight:600;font-size:15px;padding:13px 26px;border-radius:999px">' . $e($button) . '</a></p>'
     . '<p style="margin:0 0 8px;font-size:12.5px;line-height:1.5;color:#6F6A7B">If the button does not work, copy this link into your browser:<br><span style="word-break:break-all">' . $e($link) . '</span></p>'
