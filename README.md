@@ -178,6 +178,19 @@ Brand colors, radii, shadows, and fonts are CSS variables at the top of the file
 - `assets/logo-mark.png`, `assets/favicon-64.png`, and `assets/apple-touch-icon.png` are the icon versions.
 - Fonts are self-hosted in `fonts/` (Montserrat and Roboto, both under the SIL Open Font License), so the app makes no CDN calls and works offline. Responsive rules are grouped near the end, with breakpoints at 1440, 1280, 1120, 960, and 760 pixels.
 
+## Home screen app (PWA)
+
+Design Desk installs to a phone or iPad home screen and opens full screen like an app.
+`manifest.webmanifest` holds the name, colors, and icons (`assets/icon-192.png`,
+`assets/icon-512.png`, `assets/icon-maskable-512.png`; iPhone and iPad use
+`assets/apple-touch-icon.png`). `sw.js` is a small service worker: pages load network
+first (cached copy only when offline), versioned CSS, JS, fonts, and images are cached
+as they are used, and `api/` and any `.php` request is never touched. If a release ever
+needs every installed copy to drop its cache, bump `CACHE` in `sw.js`.
+
+Note for iPhone and iPad: the home screen app keeps its own sign-in, separate from
+Safari, so sign in once inside it with email and password.
+
 ## Deploy
 
 The repository is plain static files, so any static host works (xCloud, Netlify, GitHub Pages, S3). Upload the folder as is. The live demo redeploys automatically on every push to the `main` branch.
