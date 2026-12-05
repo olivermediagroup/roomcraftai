@@ -1647,3 +1647,26 @@ body.gated { overflow: hidden; }
 @media all and (display-mode: standalone) {
   .topbar { padding-left: max(var(--pad-x), env(safe-area-inset-left)); padding-right: max(var(--pad-x), env(safe-area-inset-right)); }
 }
+
+/* ---------- phones: planner no longer pinned (Dec 5) ---------- */
+/* The pinned planner covered most of a phone screen, so the Room, Furnish and Colors
+   panel underneath could not be reached. It now scrolls with the page, which also
+   leaves room for a bigger plan. Tapping a piece still scrolls back up to the plan. */
+@media (max-width: 760px) {
+  .stage { position: relative; top: auto; }
+  .plan-wrap, .wall-wrap { max-height: 52vh; }
+  .v3-wrap { height: min(62vh, 520px); }
+}
+/* phones held sideways: short screens get a plan that fits the height */
+@media (max-height: 500px) and (orientation: landscape) {
+  .stage { position: relative; top: auto; }
+  .plan-wrap, .wall-wrap { max-height: 78vh; }
+  .v3-wrap { height: 80vh; }
+}
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 960px) {
+  body > .topbar { position: relative; }
+  .tabbar { left: 50%; right: auto; transform: translateX(-50%); width: min(520px, calc(100% - 20px)); padding: 4px; border-radius: 18px; bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .tabbar button { flex-direction: row; justify-content: center; gap: 6px; padding: 6px 4px; border-radius: 14px; }
+  .tabbar button .ic { width: 16px; height: 16px; }
+  body { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+}
