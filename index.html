@@ -19,10 +19,17 @@
   <meta name="twitter:title" content="Design Desk | Design Smarter. Live Better.">
   <meta name="twitter:description" content="Plan rooms to scale, furnish them, try finishes, collect inspiration, and track your budget.">
   <meta name="twitter:image" content="https://roomcraftai.online/assets/og-image.jpg?v=2">
-  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261202e">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261202e">
+  <link rel="icon" type="image/png" href="assets/favicon-64.png?v=20261205b">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261205b">
+  <link rel="manifest" href="manifest.webmanifest?v=20261205b">
+  <meta name="application-name" content="Design Desk">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Design Desk">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
   <style>.brand-logo{height:48px;width:auto;display:block}</style>
-  <link rel="stylesheet" href="css/styles.css?v=20261202e">
+  <link rel="stylesheet" href="css/styles.css?v=20261205b">
 </head>
 <body class="gated">
   <!-- Icon sprite -->
@@ -82,7 +89,7 @@
 
   <header class="topbar">
     <a class="brand" href="#" aria-label="Design Desk Interior Design Studio home">
-      <img class="brand-logo" src="assets/logo.png?v=20261202e" width="553" height="168" alt="Design Desk Interior Design Studio">
+      <img class="brand-logo" src="assets/logo.png?v=20261205b" width="553" height="168" alt="Design Desk Interior Design Studio">
     </a>
 
     <nav class="mainnav" aria-label="Primary">
@@ -756,7 +763,7 @@
   <!-- Sign-in wall: nothing in the app loads until you are signed in -->
   <section class="gate" id="gate" aria-labelledby="authTitle">
     <div class="gate-card">
-      <img class="gate-logo" src="assets/logo.png?v=20261202e" alt="Design Desk" width="180" height="48">
+      <img class="gate-logo" src="assets/logo.png?v=20261205b" alt="Design Desk" width="180" height="48">
       <p class="gate-wait" id="gateWait">Checking your sign-in...</p>
       <form id="authForm" class="auth-modal" novalidate hidden>
         <h3 id="authTitle">Sign in</h3>
@@ -833,23 +840,28 @@
   <input type="file" id="importFile" accept="application/json,.json" hidden>
   <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
-  <script src="js/util.js?v=20261202e"></script>
-  <script src="js/catalog.js?v=20261202e"></script>
-  <script src="js/assets.js?v=20261202e"></script>
-  <script src="js/db.js?v=20261202e"></script>
-  <script src="js/store.js?v=20261202e"></script>
-  <script src="js/planner.js?v=20261202e"></script>
-  <script src="js/walls.js?v=20261202e"></script>
-  <script src="js/view3d.js?v=20261202e"></script>
-  <script src="js/rooms.js?v=20261202e"></script>
-  <script src="js/palettes.js?v=20261202e"></script>
-  <script src="js/book.js?v=20261202e"></script>
-  <script src="js/moodboard.js?v=20261202e"></script>
-  <script src="js/budget.js?v=20261202e"></script>
-  <script src="js/dashboard.js?v=20261202e"></script>
-  <script src="js/homes.js?v=20261202e"></script>
-  <script src="js/catalogs.js?v=20261202e"></script>
-  <script src="js/cloud.js?v=20261202e"></script>
-  <script src="js/app.js?v=20261202e"></script>
+  <script src="js/util.js?v=20261205b"></script>
+  <script src="js/catalog.js?v=20261205b"></script>
+  <script src="js/assets.js?v=20261205b"></script>
+  <script src="js/db.js?v=20261205b"></script>
+  <script src="js/store.js?v=20261205b"></script>
+  <script src="js/planner.js?v=20261205b"></script>
+  <script src="js/walls.js?v=20261205b"></script>
+  <script src="js/view3d.js?v=20261205b"></script>
+  <script src="js/rooms.js?v=20261205b"></script>
+  <script src="js/palettes.js?v=20261205b"></script>
+  <script src="js/book.js?v=20261205b"></script>
+  <script src="js/moodboard.js?v=20261205b"></script>
+  <script src="js/budget.js?v=20261205b"></script>
+  <script src="js/dashboard.js?v=20261205b"></script>
+  <script src="js/homes.js?v=20261205b"></script>
+  <script src="js/catalogs.js?v=20261205b"></script>
+  <script src="js/cloud.js?v=20261205b"></script>
+  <script src="js/app.js?v=20261205b"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    }
+  </script>
 </body>
 </html>

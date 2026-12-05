@@ -1613,3 +1613,60 @@ body.gated { overflow: hidden; }
 @media (max-width: 640px) { .bp-3d-grid { grid-template-columns: minmax(0, 1fr); } }
 .v3-wrap .plan-legend { padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, .86); top: 16px; }
 .v3-canvas.is-handle { cursor: nwse-resize; }
+
+/* ---------- phone and tablet top bar fit (Dec 5) ---------- */
+/* The top bar inside a home was wider than phone and iPad portrait screens, which
+   made the whole page scroll sideways and pushed the bottom tab bar off screen. */
+@media (max-width: 960px) {
+  .topbar-actions { min-width: 0; }
+  .topbar-actions .hide-sm { display: none; }
+  .acct-btn:not(.is-in) { padding: 0 10px; }
+  .acct-btn:not(.is-in) #accountLabel { display: none; }
+  .rooms-wrap { min-width: 0; }
+}
+@media (max-width: 760px) {
+  .brand { flex: none; }
+  .topbar-actions { flex: 0 1 auto; }
+  .rooms-wrap { flex: 0 1 auto; }
+  .room-btn { max-width: 100%; min-width: 0; }
+  .room-btn-txt { min-width: 0; }
+  .room-btn-txt strong { max-width: none; display: block; }
+  .topbar-actions .btn-ghost { padding: 0 8px; }
+}
+/* iPad portrait (761 to 960): the labels are hidden there, so the icons must show,
+   otherwise the main nav is an empty pill. */
+@media (max-width: 960px) and (min-width: 761px) {
+  .mainnav .navbtn .ic { display: inline; width: 19px; height: 19px; }
+  .mainnav .navbtn { padding: 0 15px; }
+}
+@media (max-width: 400px) {
+  .room-btn > .ic:first-child { display: none; }
+  .topbar-actions .iconbtn { width: 30px; }
+}
+/* Opened from the home screen icon: keep the top bar clear of the notch in landscape. */
+@media all and (display-mode: standalone) {
+  .topbar { padding-left: max(var(--pad-x), env(safe-area-inset-left)); padding-right: max(var(--pad-x), env(safe-area-inset-right)); }
+}
+
+/* ---------- phones: planner no longer pinned (Dec 5) ---------- */
+/* The pinned planner covered most of a phone screen, so the Room, Furnish and Colors
+   panel underneath could not be reached. It now scrolls with the page, which also
+   leaves room for a bigger plan. Tapping a piece still scrolls back up to the plan. */
+@media (max-width: 760px) {
+  .stage { position: relative; top: auto; }
+  .plan-wrap, .wall-wrap { max-height: 52vh; }
+  .v3-wrap { height: min(62vh, 520px); }
+}
+/* phones held sideways: short screens get a plan that fits the height */
+@media (max-height: 500px) and (orientation: landscape) {
+  .stage { position: relative; top: auto; }
+  .plan-wrap, .wall-wrap { max-height: 78vh; }
+  .v3-wrap { height: 80vh; }
+}
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 960px) {
+  body > .topbar { position: relative; }
+  .tabbar { left: 50%; right: auto; transform: translateX(-50%); width: min(520px, calc(100% - 20px)); padding: 4px; border-radius: 18px; bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .tabbar button { flex-direction: row; justify-content: center; gap: 6px; padding: 6px 4px; border-radius: 14px; }
+  .tabbar button .ic { width: 16px; height: 16px; }
+  body { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+}
