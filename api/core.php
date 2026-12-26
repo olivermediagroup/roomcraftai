@@ -9,7 +9,7 @@ const RC_TOKEN_DAYS = 7;
 const RC_COOKIE = 'rc_sess';
 const RC_MAX_HOME = 25 * 1024 * 1024;
 const RC_MAX_MEDIA = 15 * 1024 * 1024;
-const RC_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml', 'image/avif'];
+const RC_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml', 'image/avif', 'model/gltf-binary'];
 
 /* ---------- config ---------- */
 function rc_env(): array {

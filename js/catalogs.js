@@ -194,7 +194,7 @@
   K.photoSrc = function (def) { return def && def.photo ? RC.assets.resolveSrc(def.photo) : ''; };
   K.warm = function () {
     var ids = [];
-    cats().forEach(function (c) { c.items.forEach(function (it) { if (it.photo && it.photo.indexOf('idb:') === 0) ids.push(it.photo.slice(4)); }); });
+    cats().forEach(function (c) { c.items.forEach(function (it) { [it.photo, it.model].forEach(function (r) { if (r && r.indexOf('idb:') === 0) ids.push(r.slice(4)); }); }); });
     return RC.db.warm(ids);
   };
 
@@ -257,7 +257,14 @@
   }
 
   /* ---------- add or edit one piece ---------- */
-  var pc = { id: null, cat: null, unit: 'in', photo: '', file: null, fileUrl: '' };
+  var pc = { id: null, cat: null, unit: 'in', photo: '', file: null, fileUrl: '', model: '', modelName: '', modelFile: null };
+  var MODEL_MAX = 15 * 1024 * 1024;
+  function pcShowModel() {
+    var name = pc.modelFile ? pc.modelFile.name : pc.model ? (pc.modelName || '3D model') : '';
+    el('pcModelName').textContent = name || 'None. The 3D view draws a shape at this size.';
+    el('pcModelName').classList.toggle('muted', !name);
+    el('pcModelClear').hidden = !name;
+  }
   function pcUnits() { U.$$('#dlgPiece [data-unit]').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-unit') === pc.unit)); }); }
   function pcVal(id) { var v = Number(el(id).value); return el(id).value === '' || isNaN(v) ? null : v; }
   function pcInches(id) { var v = pcVal(id); return v == null ? null : pc.unit === 'cm' ? cm2in(v) : v; }
@@ -283,7 +290,7 @@
   }
   K.openPiece = function (itemId, catId) {
     var c = catById(catId || current) || catById('cat_mine'), it = itemId ? c.items.filter(function (x) { return x.id === itemId; })[0] : null;
-    pc = { id: it ? it.id : null, cat: c.id, unit: 'in', photo: it && it.photo || '', file: null, fileUrl: '' };
+    pc = { id: it ? it.id : null, cat: c.id, unit: 'in', photo: it && it.photo || '', file: null, fileUrl: '', model: it && it.model || '', modelName: it && it.modelName || '', modelFile: null };
     el('pcTitle').textContent = it ? 'Edit piece' : 'Add a piece';
     el('pcSave').textContent = it ? 'Save piece' : 'Add piece';
     el('pcDelete').hidden = !it;
@@ -297,7 +304,7 @@
     el('pcColor').value = it && it.color ? it.color : '#c9b79c';
     el('pcPhotoUrl').value = it && it.photo && !/^idb:/.test(it.photo) ? it.photo : '';
     el('pcBg').checked = true;
-    pcUnits(); pcShowPhoto(); pcPreview();
+    pcUnits(); pcShowPhoto(); pcShowModel(); pcPreview();
     var d = el('dlgPiece'); d.returnValue = ''; d.showModal();
     setTimeout(function () { el('pcName').focus(); }, 30);
   };
@@ -314,9 +321,12 @@
       photoJob = fetchPhoto(url, el('pcBg').checked).catch(function () { return url; });
     } else if (!el('pcPhotoUrl').value.trim() && pc.photo && !/^idb:/.test(pc.photo)) photoJob = Promise.resolve('');
     else photoJob = Promise.resolve(pc.photo);
-    photoJob.then(function (photo) {
+    var modelJob = pc.modelFile ? RC.db.putMedia(new Blob([pc.modelFile], { type: 'model/gltf-binary' })).then(function (id) { return { model: 'idb:' + id, modelName: pc.modelFile.name.slice(0, 80) }; })
+      : Promise.resolve({ model: pc.model || '', modelName: pc.model ? pc.modelName || '' : '' });
+    Promise.all([photoJob, modelJob]).then(function (res) {
+      var photo = res[0], mdl = res[1];
       var rec = { name: name.slice(0, 80), cat: cat, w: w, d: d || 2, h: h, cost: pcVal('pcCost'), price: pcVal('pcPrice'), sku: el('pcSku').value.trim(), url: el('pcUrl').value.trim(),
-        desc: el('pcDesc').value.trim(), color: el('pcColor').value, photo: photo || '', art: C.guessArt(cat, name), check: false };
+        desc: el('pcDesc').value.trim(), color: el('pcColor').value, photo: photo || '', model: mdl.model, modelName: mdl.modelName, art: C.guessArt(cat, name), check: false };
       var old = pc.id && catById(pc.cat), idx = old ? old.items.findIndex(function (x) { return x.id === pc.id; }) : -1;
       if (idx > -1 && old.id !== c.id) old.items.splice(idx, 1);
       if (idx > -1 && old.id === c.id) Object.assign(old.items[idx], rec);
@@ -325,7 +335,7 @@
       store.saveCatalogs();
       K.warm().then(function () { store.emit('catalog'); K.render(); });
       U.toast(name + (pc.id ? ' saved' : ' added to ' + c.name));
-    }).catch(function () { U.toast('That photo could not be saved', 'warn'); });
+    }).catch(function () { U.toast('That photo or 3D model could not be saved', 'warn'); });
   }
 
   /* ---------- spreadsheet import ---------- */
@@ -543,6 +553,15 @@
     });
     el('pcPhotoUrl').addEventListener('change', function () { pc.file = null; pc.fileUrl = ''; if (el('pcPhotoUrl').value.trim()) pc.photo = pc.photo && /^idb:/.test(pc.photo) ? '' : pc.photo; pcShowPhoto(); });
     el('pcPhotoClear').addEventListener('click', function () { pc.file = null; pc.fileUrl = ''; pc.photo = ''; el('pcPhotoUrl').value = ''; pcShowPhoto(); });
+    el('pcModelFile').addEventListener('change', function (e) {
+      var f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      if (f.size > MODEL_MAX) { U.toast('That 3D model is over 15 MB. Ask the brand for a lighter .glb.', 'warn'); return; }
+      f.slice(0, 4).arrayBuffer().then(function (b) {
+        if (String.fromCharCode.apply(null, new Uint8Array(b)) !== 'glTF') { U.toast('Use a .glb file (binary glTF). Other 3D formats are not supported yet.', 'warn'); return; }
+        pc.modelFile = f; pcShowModel();
+      });
+    });
+    el('pcModelClear').addEventListener('click', function () { pc.modelFile = null; pc.model = ''; pc.modelName = ''; pcShowModel(); });
     el('pcDelete').addEventListener('click', function () {
       var c = catById(pc.cat), it = c && c.items.filter(function (x) { return x.id === pc.id; })[0]; if (!it) return;
       inUse('cx_' + it.id).then(function (n) {

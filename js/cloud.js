@@ -90,7 +90,7 @@
   function homePhotoIds(h) { return RC.store.mediaIds(h || {}); }
   function libPhotoIds(lib) {
     var out = [];
-    ((lib && lib.catalogs) || []).forEach(function (c) { (c.items || []).forEach(function (it) { if (it.photo && it.photo.indexOf('idb:') === 0) out.push(it.photo.slice(4)); }); });
+    ((lib && lib.catalogs) || []).forEach(function (c) { (c.items || []).forEach(function (it) { [it.photo, it.model].forEach(function (r) { if (r && r.indexOf('idb:') === 0) out.push(r.slice(4)); }); }); });
     return out;
   }
   function uploadPhotos(ids) {
