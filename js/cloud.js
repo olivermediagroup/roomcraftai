@@ -56,6 +56,11 @@
     }, function () { var e = new Error('offline'); e.offline = true; throw e; });
   }
 
+  /* a brand's product page, read by the server: name, price, size, photos, options */
+  C.readProduct = function (url) { return call('POST', 'product/read', { url: url }).then(function (d) { return d.product; }); };
+  /* a product photo as a blob, for the many stores that do not let a browser copy their images */
+  C.copyPhoto = function (url) { return call('POST', 'product/photo', { url: url }); };
+
   /* ---------- status in the top bar ---------- */
   var state = 'idle';
   function show(kind) {

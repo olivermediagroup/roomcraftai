@@ -1,5 +1,5 @@
 /* Design Desk: your furniture catalogs. "My pieces" plus one catalog per brand, shared by every home.
-   Pieces come from a spreadsheet (CSV or Excel) or are added by hand. Each one gets a floor plan outline
+   Pieces come from a spreadsheet (CSV or Excel), from a product page link, or are added by hand. Each one gets a floor plan outline
    drawn from its category at its real size, and an optional product photo for the wall view and the book.
    Trade cost stays with you; rooms, budgets, and the design book use the client price. */
 (function () {
@@ -174,7 +174,15 @@
     var go = clean ? removeWhite(blob) : Promise.resolve(blob);
     return go.then(function (b) { return RC.db.putMedia(b); }).then(function (id) { return 'idb:' + id; });
   }
-  function fetchPhoto(url, clean) {
+  /* a photo from a store: straight from the brand when it allows that, otherwise copied through the server */
+  function grabPhoto(url) {
+    return directPhoto(url).catch(function (err) {
+      if (!RC.cloud || !RC.cloud.on()) throw err;
+      return RC.cloud.copyPhoto(url);
+    }).then(function (b) { if (!b || !/^image\//.test(b.type)) throw new Error('Not an image'); return b; });
+  }
+  function fetchPhoto(url, clean) { return grabPhoto(url).then(function (b) { return storePhoto(b, clean); }); }
+  function directPhoto(url) {
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : 0;
     return fetch(url, { mode: 'cors', signal: ctl ? ctl.signal : undefined }).then(function (r) {
       clearTimeout(t);
@@ -182,7 +190,7 @@
       return r.blob();
     }).then(function (b) {
       if (!/^image\//.test(b.type)) throw new Error('Not an image');
-      return storePhoto(b, clean);
+      return b;
     });
   }
 
@@ -231,10 +239,11 @@
       '<label class="field cat-mk"><span>Markup on trade cost (%)</span><input type="number" id="catMarkup" min="0" step="any" value="' + (c.markup || '') + '" placeholder="0"></label></div>' +
       '<p class="hint">Clients see the client price. When a piece has only a trade cost, the client price is cost plus this markup.' + (checks ? ' <strong>' + checks + ' ' + (checks === 1 ? 'piece needs' : 'pieces need') + ' a size check.</strong>' : '') + '</p>' +
       '<div class="cat-actions"><button type="button" class="btn btn-sm btn-primary" data-cact="add"><svg class="ic"><use href="#i-plus"/></svg>Add a piece</button>' +
+      '<button type="button" class="btn btn-sm" data-cact="link"><svg class="ic"><use href="#i-link"/></svg>From a link</button>' +
       '<button type="button" class="btn btn-sm" data-cact="import"><svg class="ic"><use href="#i-upload"/></svg>Import spreadsheet</button>' +
       (c.id === 'cat_mine' ? '' : '<button type="button" class="btn btn-sm danger-text" data-cact="del"><svg class="ic"><use href="#i-trash"/></svg>Delete catalog</button>') + '</div>' +
       (c.items.length > 6 ? '<label class="search cat-search"><svg class="ic"><use href="#i-search"/></svg><input type="search" id="catItemSearch" value="' + U.esc(itemQuery) + '" placeholder="Search this catalog" aria-label="Search this catalog"></label>' : '') +
-      (c.items.length ? '<ul class="cat-items">' + list.map(function (it) { return itemRow(c, it); }).join('') + '</ul>' : '<div class="cat-empty"><p>No pieces yet. Add one by hand or import a brand\'s spreadsheet.</p></div>');
+      (c.items.length ? '<ul class="cat-items">' + list.map(function (it) { return itemRow(c, it); }).join('') + '</ul>' : '<div class="cat-empty"><p>No pieces yet. Paste a product link, add one by hand, or import a brand\'s spreadsheet.</p></div>');
   }
   K.render = function () { if (!el('dlgCatalogs').open) return; renderList(); renderMain(); };
   K.open = function (catId) {
@@ -288,10 +297,111 @@
     el('pcPhoto').innerHTML = src ? '<img src="' + U.esc(src) + '" alt="">' : '<span>No photo</span>';
     el('pcPhoto').classList.toggle('has-photo', !!src);
   }
-  K.openPiece = function (itemId, catId) {
+
+  /* ---------- fill in from a product page link ---------- */
+  var ln = { run: 0, photoRun: 0, p: null, busy: false, autoCat: '' };
+  function lnNote(msg, warn) { var n = el('pcLinkNote'); n.textContent = msg || ''; n.hidden = !msg; n.classList.toggle('is-warn', !!warn); }
+  function lnBusy(on) { ln.busy = on; el('pcRead').disabled = on; el('pcReadTxt').textContent = on ? 'Reading...' : pc.id ? 'Refresh' : 'Fill in'; }
+  function lnReset() {
+    ln.run++; ln.photoRun++; ln.p = null; ln.autoCat = ''; lnBusy(false); lnNote('');
+    el('pcVarRow').hidden = true; el('pcVar').innerHTML = ''; el('pcPicks').hidden = true; el('pcPicks').innerHTML = '';
+    el('pcSave').disabled = false;
+  }
+  function lnPicks(on) {
+    var list = ln.p ? ln.p.photos : [];
+    el('pcPicks').hidden = list.length < 2;
+    el('pcPicks').innerHTML = list.length < 2 ? '' : list.map(function (u, i) { return '<button type="button" data-pick="' + i + '" aria-pressed="' + (u === on) + '" aria-label="Use photo ' + (i + 1) + '"><img src="' + U.esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></button>'; }).join('');
+  }
+  /* copy the photo now, so the preview shows what will be saved. If it cannot be copied the link is kept. */
+  function lnPhoto(url) {
+    var run = ++ln.photoRun;
+    lnPicks(url);
+    if (pc.fileUrl) URL.revokeObjectURL(pc.fileUrl);
+    pc.file = null; pc.fileUrl = ''; pc.photo = ''; pc.cleaned = false;
+    el('pcPhotoUrl').value = url; pcShowPhoto();
+    el('pcPhoto').classList.add('is-busy');
+    /* saving waits for the copy, or the piece would lose its photo */
+    el('pcSave').disabled = true;
+    var clean = el('pcBg').checked;
+    return grabPhoto(url).then(function (b) { return clean ? removeWhite(b) : b; }).then(function (b) {
+      if (run !== ln.photoRun) return;
+      pc.file = b; pc.cleaned = clean; pc.fileUrl = URL.createObjectURL(b); pcShowPhoto();
+    }).catch(function () { /* the link stays in the photo field */ }).then(function () {
+      if (run === ln.photoRun) { el('pcPhoto').classList.remove('is-busy'); el('pcSave').disabled = false; }
+    });
+  }
+  /* another photo was chosen by hand: forget the one still on its way */
+  function lnStopPhoto() { ln.photoRun++; el('pcPhoto').classList.remove('is-busy'); el('pcSave').disabled = false; lnPicks(''); }
+  function lnSize(s) {
+    if (pc.unit !== 'in') { pc.unit = 'in'; pcUnits(); }
+    [['pcW', 'w'], ['pcD', 'd'], ['pcH', 'h']].forEach(function (f) { el(f[0]).value = s[f[1]] ? round(s[f[1]], 3) : ''; });
+  }
+  function lnFill(p) {
+    ln.p = p;
+    el('pcUrl').value = p.url; el('pcName').value = p.name;
+    /* a wall piece can only be told from its name: "Wall" in a store's category is often a room or a collection */
+    var cat = C.guessCat(p.name) === 'Wall' ? 'Wall' : C.guessCat(p.name) || C.guessCat(p.category);
+    if (cat) el('pcCat').value = cat;
+    if (p.w) lnSize(p); else if (!pc.id) lnSize({});
+    var usd = p.currency === 'USD';
+    if (usd && p.price != null) el('pcPrice').value = p.price; else if (!pc.id) el('pcPrice').value = '';
+    if (p.sku) el('pcSku').value = p.sku;
+    if (p.finish) el('pcDesc').value = p.finish; else if (!pc.id) el('pcDesc').value = '';
+    /* the catalog: this brand's own one when there is one, otherwise offer to start it */
+    if (!pc.id && p.brand) {
+      var key = p.brand.toLowerCase(), sel = el('pcCatalog'), hit = cats().filter(function (c) { return c.id !== 'cat_mine' && [c.name, c.brand].some(function (n) { return n && n.toLowerCase() === key; }); })[0];
+      var o = sel.querySelector('option[value="__brand"]'); if (o) o.remove();
+      /* a second link may be another brand: undo the catalog picked for the first one, not one picked by hand */
+      if (ln.autoCat && sel.value === ln.autoCat) sel.value = pc.cat;
+      ln.autoCat = '';
+      if (hit) { if (pc.cat === 'cat_mine' && sel.value === 'cat_mine') sel.value = ln.autoCat = hit.id; }
+      else { o = document.createElement('option'); o.value = '__brand'; o.textContent = 'New catalog: ' + p.brand; sel.insertBefore(o, sel.lastElementChild); }
+      if (!sel.value) sel.value = pc.cat;
+    }
+    el('pcVarRow').hidden = !p.variants.length;
+    el('pcVar').innerHTML = p.variants.map(function (v, i) { return '<option value="' + i + '">' + U.esc(v.title || 'Option ' + (i + 1)) + (v.price != null && usd ? ', ' + U.money(v.price, true) : '') + '</option>'; }).join('');
+    if (p.variants.length) el('pcVar').value = String(p.variant || 0);
+    lnTell(); pcPreview();
+    if (p.photos.length) lnPhoto(p.photos[0]); else lnPicks('');
+  }
+  function lnTell() {
+    var p = ln.p, warn = [], wall = el('pcCat').value === 'Wall', w = pcVal('pcW'), d = pcVal('pcD'), h = pcVal('pcH');
+    if (!w || (!d && !wall)) warn.push('The size is not on that page in a form that can be read. Add it from the brand\'s spec sheet.');
+    else if (p.many_sizes) warn.push('That page lists more than one size. Check that this is the right one.');
+    else if (!h) warn.push('No height was found. Add it if you know it.');
+    if (p.currency !== 'USD' && p.price != null) warn.push('The price there is ' + p.price.toLocaleString('en-US') + ' ' + p.currency + ', so add the dollar price yourself.');
+    else if (p.price == null) warn.push('No price was found.');
+    else if (p.price_from) warn.push('The price is the lowest one on that page.');
+    var dup = null;
+    if (!pc.id) cats().forEach(function (c) { c.items.forEach(function (it) { if (!dup && ((it.url && it.url === el('pcUrl').value) || (p.sku && it.sku === el('pcSku').value && it.name.toLowerCase() === p.name.toLowerCase()))) dup = c; }); });
+    if (dup) warn.push('You already have this piece in ' + dup.name + '.');
+    lnNote('Filled in from ' + p.site + '. ' + (warn.length ? warn.join(' ') : 'Check the details, then save.'), warn.length > 0);
+  }
+  /* a new link could not be read: do not leave the last product's details sitting beside it */
+  function lnForget() {
+    if (pc.id || !ln.p) return;
+    ln.p = null; el('pcVarRow').hidden = true; lnPicks('');
+    ['pcName', 'pcW', 'pcD', 'pcH', 'pcPrice', 'pcSku', 'pcDesc', 'pcPhotoUrl'].forEach(function (id) { el(id).value = ''; });
+    if (pc.fileUrl) URL.revokeObjectURL(pc.fileUrl);
+    pc.file = null; pc.fileUrl = ''; pc.photo = ''; pcShowPhoto(); pcPreview();
+  }
+  function lnRead() {
+    var url = el('pcUrl').value.trim(); if (ln.busy) return;
+    if (!url) { lnNote('Paste the link to a product page first.', true); el('pcUrl').focus(); return; }
+    if (!RC.cloud || !RC.cloud.on()) { lnNote('Sign in to fill in a piece from its link. You can still add it by hand here.', true); return; }
+    var run = ++ln.run; ln.photoRun++; el('pcSave').disabled = false; el('pcPhoto').classList.remove('is-busy');
+    lnBusy(true); lnNote('Reading the product page...');
+    RC.cloud.readProduct(url).then(function (p) { if (run === ln.run) { lnBusy(false); lnFill(p); } }).catch(function (e) {
+      if (run !== ln.run) return;
+      lnForget();
+      lnBusy(false); lnNote(e.offline ? 'You are offline. Try again when the connection is back.' : e.message || 'That page could not be read.', true);
+    });
+  }
+
+  K.openPiece = function (itemId, catId, fromLink) {
     var c = catById(catId || current) || catById('cat_mine'), it = itemId ? c.items.filter(function (x) { return x.id === itemId; })[0] : null;
     pc = { id: it ? it.id : null, cat: c.id, unit: 'in', photo: it && it.photo || '', file: null, fileUrl: '', model: it && it.model || '', modelName: it && it.modelName || '', modelFile: null };
-    el('pcTitle').textContent = it ? 'Edit piece' : 'Add a piece';
+    el('pcTitle').textContent = it ? 'Edit piece' : fromLink ? 'Add a piece from a link' : 'Add a piece';
     el('pcSave').textContent = it ? 'Save piece' : 'Add piece';
     el('pcDelete').hidden = !it;
     el('pcCatalog').innerHTML = cats().map(function (x) { return '<option value="' + x.id + '">' + U.esc(x.name) + '</option>'; }).join('') + '<option value="__new">New brand catalog...</option>';
@@ -304,16 +414,18 @@
     el('pcColor').value = it && it.color ? it.color : '#c9b79c';
     el('pcPhotoUrl').value = it && it.photo && !/^idb:/.test(it.photo) ? it.photo : '';
     el('pcBg').checked = true;
+    lnReset();
     pcUnits(); pcShowPhoto(); pcShowModel(); pcPreview();
     var d = el('dlgPiece'); d.returnValue = ''; d.showModal();
-    setTimeout(function () { el('pcName').focus(); }, 30);
+    setTimeout(function () { el(fromLink ? 'pcUrl' : 'pcName').focus(); }, 30);
   };
   function pcSave() {
     var name = el('pcName').value.trim();
     if (!name) { U.toast('Give the piece a name', 'warn'); return; }
-    var catId = el('pcCatalog').value, c = catId === '__new' ? newCatalog('New brand') : catById(catId);
+    var catId = el('pcCatalog').value, c = catId === '__new' || catId === '__brand' ? null : catById(catId);
     var w = pcInches('pcW'), d = pcInches('pcD'), h = pcInches('pcH'), cat = el('pcCat').value;
     if (!w || (!d && cat !== 'Wall')) { U.toast('Add the width and depth so the piece draws to scale', 'warn'); return; }
+    if (!c) c = newCatalog(catId === '__brand' && ln.p ? ln.p.brand : 'New brand');
     var photoJob;
     if (pc.file) photoJob = storePhoto(pc.file, el('pcBg').checked && !pc.cleaned);
     else if (el('pcPhotoUrl').value.trim() && el('pcPhotoUrl').value.trim() !== pc.photo) {
@@ -498,6 +610,7 @@
   K.init = function () {
     el('btnCatalogs').addEventListener('click', function () { K.open(); });
     el('btnAddPiece').addEventListener('click', function () { K.openPiece(null, 'cat_mine'); });
+    el('btnAddLink').addEventListener('click', function () { K.openPiece(null, 'cat_mine', true); });
     el('btnImportCatalog').addEventListener('click', function () { K.openImport(); });
     el('catList').addEventListener('click', function (e) {
       var t = e.target.closest('[data-ctoggle]');
@@ -523,6 +636,7 @@
       var a = e.target.closest('[data-cact]'); if (!a) return;
       var act = a.getAttribute('data-cact'), c = catById(current);
       if (act === 'add') K.openPiece(null, current);
+      if (act === 'link') K.openPiece(null, current, true);
       if (act === 'import') K.openImport(current);
       if (act === 'del') {
         Promise.all(c.items.map(function (it) { return inUse('cx_' + it.id); })).then(function (ns) {
@@ -536,6 +650,25 @@
       }
     });
     /* piece dialog */
+    el('pcRead').addEventListener('click', lnRead);
+    el('pcUrl').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); lnRead(); } });
+    /* pasting a link into an empty new piece reads it right away */
+    el('pcUrl').addEventListener('paste', function () {
+      setTimeout(function () { if (!pc.id && !el('pcName').value.trim() && /^https?:\/\/\S+$/i.test(el('pcUrl').value.trim()) && RC.cloud && RC.cloud.on()) lnRead(); }, 0);
+    });
+    el('pcVar').addEventListener('change', function () {
+      var v = ln.p && ln.p.variants[Number(el('pcVar').value)]; if (!v) return;
+      if (v.price != null && ln.p.currency === 'USD') { el('pcPrice').value = v.price; ln.p.price_from = false; }
+      if (v.sku) el('pcSku').value = v.sku;
+      if (v.title) el('pcDesc').value = v.title.slice(0, 140);
+      if (v.url) el('pcUrl').value = v.url;
+      if (v.size && v.size.w) { lnSize({ w: v.size.w, d: v.size.d || pcVal('pcD'), h: v.size.h || pcVal('pcH') }); ln.p.many_sizes = false; }
+      lnTell(); pcPreview();
+      if (v.photo && v.photo !== el('pcPhotoUrl').value) lnPhoto(v.photo);
+    });
+    /* a store that refuses to show its photos elsewhere: drop the broken thumbnail */
+    el('pcPicks').addEventListener('error', function (e) { var b = e.target.closest && e.target.closest('[data-pick]'); if (b) b.remove(); }, true);
+    el('pcPicks').addEventListener('click', function (e) { var b = e.target.closest('[data-pick]'); if (b && ln.p) lnPhoto(ln.p.photos[Number(b.getAttribute('data-pick'))]); });
     ['pcName', 'pcW', 'pcD', 'pcH', 'pcCost', 'pcColor'].forEach(function (id) { el(id).addEventListener('input', pcPreview); });
     ['pcCat', 'pcCatalog'].forEach(function (id) { el(id).addEventListener('change', pcPreview); });
     U.$$('#dlgPiece [data-unit]').forEach(function (b) {
@@ -547,12 +680,13 @@
     });
     el('pcPhotoFile').addEventListener('change', function (e) {
       var f = e.target.files[0]; e.target.value = ''; if (!f || !/^image\//.test(f.type)) return;
+      lnStopPhoto();
       pc.file = f; pc.cleaned = false; if (pc.fileUrl) URL.revokeObjectURL(pc.fileUrl);
       if (el('pcBg').checked) removeWhite(f).then(function (b) { pc.file = b; pc.cleaned = true; pc.fileUrl = URL.createObjectURL(b); pcShowPhoto(); });
       else { pc.fileUrl = URL.createObjectURL(f); pcShowPhoto(); }
     });
-    el('pcPhotoUrl').addEventListener('change', function () { pc.file = null; pc.fileUrl = ''; if (el('pcPhotoUrl').value.trim()) pc.photo = pc.photo && /^idb:/.test(pc.photo) ? '' : pc.photo; pcShowPhoto(); });
-    el('pcPhotoClear').addEventListener('click', function () { pc.file = null; pc.fileUrl = ''; pc.photo = ''; el('pcPhotoUrl').value = ''; pcShowPhoto(); });
+    el('pcPhotoUrl').addEventListener('change', function () { lnStopPhoto(); pc.file = null; pc.fileUrl = ''; if (el('pcPhotoUrl').value.trim()) pc.photo = pc.photo && /^idb:/.test(pc.photo) ? '' : pc.photo; pcShowPhoto(); });
+    el('pcPhotoClear').addEventListener('click', function () { lnStopPhoto(); pc.file = null; pc.fileUrl = ''; pc.photo = ''; el('pcPhotoUrl').value = ''; pcShowPhoto(); });
     el('pcModelFile').addEventListener('change', function (e) {
       var f = e.target.files[0]; e.target.value = ''; if (!f) return;
       if (f.size > MODEL_MAX) { U.toast('That 3D model is over 15 MB. Ask the brand for a lighter .glb.', 'warn'); return; }

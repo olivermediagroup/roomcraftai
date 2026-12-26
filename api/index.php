@@ -6,6 +6,7 @@
 declare(strict_types=1);
 define('RC_API', 1);
 require __DIR__ . '/core.php';
+require __DIR__ . '/product.php';
 
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
@@ -46,6 +47,8 @@ try {
     case 'POST media/missing': route_media_missing(); break;
     case 'PUT media': route_media_put(); break;
     case 'GET media': route_media_get(); break;
+    case 'POST product/read': route_product_read(); break;
+    case 'POST product/photo': route_product_photo(); break;
     default: rc_fail(404, 'not_found', 'Unknown request.');
   }
 } catch (Throwable $e) {
