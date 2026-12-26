@@ -76,6 +76,17 @@
     return w.mine ? '' : '<span class="hcard-who"><svg class="ic"><use href="#i-team"/></svg><span>Shared with you</span></span>';
   }
 
+  /* client feedback waiting, and how many rooms the client approved */
+  function reviewLine(h) {
+    var f = RC.cloud && RC.cloud.on() && RC.cloud.feedback(h.id); if (!f) return '';
+    var rooms = f.rooms || {}, ok = h.rooms.filter(function (r) { return rooms[r.id] === 'approve'; }).length, chg = h.rooms.filter(function (r) { return rooms[r.id] === 'changes'; }).length;
+    var bits = [];
+    if (f.unread) bits.push('<b class="hcard-new">' + f.unread + ' new</b>');
+    if (ok) bits.push(ok + ' of ' + h.rooms.length + ' approved');
+    if (chg) bits.push(chg + (chg === 1 ? ' room needs' : ' rooms need') + ' changes');
+    return bits.length ? '<span class="hcard-review"><svg class="ic"><use href="#i-chat"/></svg><span>' + bits.join(', ') + '</span></span>' : '';
+  }
+
   function card(h, i) {
     var info = h.info, est = h._est, open = store.project && store.project.id === h.id;
     var tgt = info.target ? '<small class="' + (est > info.target ? 'over' : 'under') + '">of ' + U.money(info.target) + ' target</small>' : '';
@@ -88,7 +99,7 @@
           '<strong class="hcard-name">' + U.esc(info.name) + '</strong>' +
           '<span class="hcard-client">' + (info.client ? U.esc(info.client) : '<em>No client yet</em>') + '</span>' +
           (info.address ? '<span class="hcard-addr">' + U.esc(info.address) + '</span>' : '') +
-          whoLine(h) +
+          whoLine(h) + reviewLine(h) +
           '<span class="hcard-stats"><span><b>' + h.rooms.length + '</b> ' + (h.rooms.length === 1 ? 'room' : 'rooms') + '</span><span class="hcard-est"><b>' + U.money(est) + '</b>' + tgt + '</span></span>' +
           '<span class="hcard-time">Edited ' + ago(h.updated) + '</span>' +
         '</span>' +
@@ -106,14 +117,20 @@
   function paint() {
     renderChips();
     var list = visible(), grid = el('homesGrid');
-    if (!cache.length) { grid.innerHTML = '<div class="homes-empty"><h3>No homes yet</h3><p>Start one blank, from the sample design, or import a home file.</p></div>'; return; }
+    if (!cache.length) { grid.innerHTML = RC.cloud && RC.cloud.isClient() ? '<div class="homes-empty"><h3>Nothing shared yet</h3><p>When your designer shares a home with you, it shows up here.</p></div>' : '<div class="homes-empty"><h3>No homes yet</h3><p>Start one blank, from the sample design, or import a home file.</p></div>'; return; }
     grid.innerHTML = list.length ? list.map(card).join('') :
       '<div class="homes-empty"><h3>No homes match</h3><p>' + (query ? 'Try another search, or ' : '') + 'switch the status filter to see more.</p></div>';
   }
 
   H.render = function () {
     return store.allHomes().then(function (list) {
+      if (RC.cloud && RC.cloud.isClient()) list = list.filter(function (h) { return RC.cloud.isShared(h.id); });
       cache = list; cache.forEach(function (h) { h._est = estimate(h); h._who = who(h); });
+      var hero = document.querySelector('.view-homes .hero-copy'), client = RC.cloud && RC.cloud.isClient();
+      if (hero) {
+        hero.querySelector('.eyebrow').textContent = client ? 'Shared with you' : 'Your projects';
+        hero.querySelector('p:last-child').textContent = client ? 'Open a home to see each room, comment on pieces, and approve rooms when they feel right.' : 'Each home keeps its own rooms, moodboard, budget, design book, and client details. Your color palettes are shared by every home.';
+      }
       paint();
       RC.db.estimate().then(function (e) {
         var mem = RC.db.mode === 'memory';

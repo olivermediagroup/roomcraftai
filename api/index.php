@@ -6,6 +6,7 @@
 declare(strict_types=1);
 define('RC_API', 1);
 require __DIR__ . '/core.php';
+require __DIR__ . '/portal.php';
 
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
@@ -46,6 +47,13 @@ try {
     case 'POST media/missing': route_media_missing(); break;
     case 'PUT media': route_media_put(); break;
     case 'GET media': route_media_get(); break;
+    case 'GET clients': route_clients(); break;
+    case 'POST clients/invite': route_clients_invite(); break;
+    case 'POST clients/remove': route_clients_remove(); break;
+    case 'GET feedback': route_feedback(); break;
+    case 'POST feedback': route_feedback_add(); break;
+    case 'POST feedback/resolve': route_feedback_resolve(); break;
+    case 'POST feedback/seen': route_feedback_seen(); break;
     default: rc_fail(404, 'not_found', 'Unknown request.');
   }
 } catch (Throwable $e) {
@@ -129,7 +137,7 @@ function route_password(): void {
 /* ---------- team: invites and sign-in links (shown on screen until email is set up) ---------- */
 function route_team(): void {
   $u = rc_need_owner();
-  $users = rc_q('SELECT id, email, name, role, active, created, last_login FROM rc_users WHERE studio_id = ? ORDER BY created', [$u['studio_id']])->fetchAll();
+  $users = rc_q("SELECT id, email, name, role, active, created, last_login FROM rc_users WHERE studio_id = ? AND role IN ('owner', 'designer') ORDER BY created", [$u['studio_id']])->fetchAll();
   $inv = rc_q("SELECT id, kind, email, name, role, created, expires FROM rc_tokens WHERE studio_id = ? AND kind = 'invite' AND used IS NULL AND expires > ? ORDER BY created DESC", [$u['studio_id'], time()])->fetchAll();
   rc_json([
     'users' => array_map(fn($r) => ['id' => (int)$r['id'], 'email' => $r['email'], 'name' => $r['name'], 'role' => $r['role'], 'active' => (bool)$r['active'], 'last_login' => $r['last_login'] ? (int)$r['last_login'] : null], $users),
@@ -248,7 +256,8 @@ function route_join_info(): void {
   $t = find_token((string)($_GET['t'] ?? ''));
   if (!$t) { rc_strike('join:' . rc_ip()); rc_fail(404, 'bad_link', 'This link has expired or was already used. Ask for a new one.'); }
   $studio = rc_one('SELECT name FROM rc_studios WHERE id = ?', [$t['studio_id']]);
-  rc_json(['kind' => $t['kind'], 'email' => $t['email'], 'name' => $t['name'], 'studio' => $studio ? $studio['name'] : '']);
+  $home = $t['kind'] === 'client' ? rc_one('SELECT name FROM rc_homes WHERE studio_id = ? AND id = ? AND deleted = 0', [$t['studio_id'], $t['home_id']]) : null;
+  rc_json(['kind' => $t['kind'], 'email' => $t['email'], 'name' => $t['name'], 'studio' => $studio ? $studio['name'] : '', 'home' => $home ? $home['name'] : '']);
 }
 function route_join(): void {
   $b = rc_body();
@@ -260,7 +269,12 @@ function route_join(): void {
   $db = rc_db(); $db->beginTransaction();
   $claimed = rc_q('UPDATE rc_tokens SET used = ? WHERE id = ? AND used IS NULL', [time(), $t['id']])->rowCount();
   if (!$claimed) { $db->rollBack(); rc_fail(404, 'bad_link', 'This link was already used.'); }
-  if ($t['kind'] === 'invite') {
+  if ($t['kind'] === 'client') {
+    $name = rc_str($b['name'] ?? '', 120) ?: $t['name'];
+    if ($name === '') { $db->rollBack(); rc_fail(400, 'bad_name', 'Enter your name.'); }
+    $uid = portal_join_client($t, $name, $pass);
+    if (!$uid) { $db->rollBack(); rc_fail(409, 'exists', 'An account with this email already exists. Sign in instead.'); }
+  } elseif ($t['kind'] === 'invite') {
     $name = rc_str($b['name'] ?? '', 120) ?: $t['name'];
     if ($name === '') { $db->rollBack(); rc_fail(400, 'bad_name', 'Enter your name.'); }
     if (rc_one('SELECT id FROM rc_users WHERE email = ?', [$t['email']])) { $db->rollBack(); rc_fail(409, 'exists', 'An account with this email already exists. Sign in instead.'); }
@@ -289,12 +303,20 @@ function route_sync(): void {
   [$where, $args] = rc_home_scope($u);
   $rows = rc_q("SELECT h.id, h.rev, h.seq, h.deleted, h.data, h.created_by FROM rc_homes h WHERE $where AND h.seq > ? ORDER BY h.seq", array_merge($args, [$since]))->fetchAll();
   $homes = [];
+  $client = $u['role'] === 'client';
   foreach ($rows as $r) {
-    $homes[] = ['id' => $r['id'], 'rev' => (int)$r['rev'], 'by' => (int)$r['created_by'], 'deleted' => (bool)$r['deleted'], 'data' => $r['deleted'] ? null : json_decode($r['data'], true)];
+    $data = $r['deleted'] ? null : json_decode($r['data'], true);
+    if ($client && is_array($data)) $data = portal_client_home($data);
+    $homes[] = ['id' => $r['id'], 'rev' => (int)$r['rev'], 'by' => $client ? 0 : (int)$r['created_by'], 'deleted' => (bool)$r['deleted'], 'data' => $data];
   }
   /* every home this person may open right now, so a browser can drop homes that were unshared */
   $ids = array_column(rc_q("SELECT h.id FROM rc_homes h WHERE $where AND h.deleted = 0", $args)->fetchAll(), 'id');
-  $lib = $u['role'] === 'client' ? null : rc_one('SELECT rev, seq, data FROM rc_library WHERE studio_id = ? AND seq > ?', [$u['studio_id'], $since]);
+  $lib = $client ? null : rc_one('SELECT rev, seq, data FROM rc_library WHERE studio_id = ? AND seq > ?', [$u['studio_id'], $since]);
+  /* a client's library is only the pieces in their homes, at client price; it is rebuilt whenever anything changed */
+  if ($client && ($homes || $since === 0 || (int)(rc_one('SELECT seq FROM rc_library WHERE studio_id = ?', [$u['studio_id']])['seq'] ?? 0) > $since)) {
+    $all = array_map(fn($r) => portal_client_home(json_decode($r['data'], true) ?: []), rc_q("SELECT h.data FROM rc_homes h WHERE $where AND h.deleted = 0", $args)->fetchAll());
+    $lib = ['rev' => $cursor, 'seq' => $cursor, 'data' => json_encode(portal_client_library($u, $all))];
+  }
   /* who each home belongs to, for the Homes screen. Only owners see other people's names;
      designers and clients learn only whether a home is their own. */
   $who = [];
@@ -316,6 +338,7 @@ function route_sync(): void {
     'ids' => $ids,
     'who' => (object)$who,
     'library' => $lib ? ['rev' => (int)$lib['rev'], 'data' => json_decode($lib['data'], true)] : null,
+    'feedback' => (object)portal_feedback_summary($u, $ids),
   ]);
 }
 /* save one home. base is the revision the browser last saw; a different one means someone else saved first */

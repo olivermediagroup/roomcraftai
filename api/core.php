@@ -88,9 +88,10 @@ function rc_one(string $sql, array $args = []): ?array { $r = rc_q($sql, $args)-
 function rc_migrate(PDO $pdo): void {
   $pdo->exec("CREATE TABLE IF NOT EXISTS rc_meta (k VARCHAR(40) PRIMARY KEY, v TEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $ver = (int)($pdo->query("SELECT v FROM rc_meta WHERE k='schema'")->fetchColumn() ?: 0);
-  if ($ver >= 2) return;
+  if ($ver >= 3) return;
   if ($ver < 1) rc_migrate_v1($pdo);
-  rc_migrate_v2($pdo);
+  if ($ver < 2) rc_migrate_v2($pdo);
+  rc_migrate_v3($pdo);
 }
 function rc_migrate_v1(PDO $pdo): void {
   $pdo->exec("CREATE TABLE IF NOT EXISTS rc_studios (
@@ -143,6 +144,23 @@ function rc_migrate_v2(PDO $pdo): void {
     PRIMARY KEY (studio_id, home_id, user_id), KEY (user_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $pdo->exec("REPLACE INTO rc_meta (k, v) VALUES ('schema', '2')");
+}
+
+/* v3: the client portal. Client invites name the home they open, and clients and the studio
+   leave feedback on rooms, pieces and moodboard cards. */
+function rc_migrate_v3(PDO $pdo): void {
+  $cols = $pdo->query("SHOW COLUMNS FROM rc_tokens LIKE 'home_id'")->fetchAll();
+  if (!$cols) $pdo->exec("ALTER TABLE rc_tokens ADD COLUMN home_id VARCHAR(64) NOT NULL DEFAULT ''");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS rc_feedback (
+    id INT AUTO_INCREMENT PRIMARY KEY, studio_id INT NOT NULL, home_id VARCHAR(64) NOT NULL, room_id VARCHAR(64) NOT NULL DEFAULT '',
+    target VARCHAR(90) NOT NULL DEFAULT '', kind VARCHAR(12) NOT NULL, body TEXT NOT NULL, user_id INT NOT NULL, created INT NOT NULL, resolved INT NULL,
+    KEY home_feed (studio_id, home_id, id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS rc_feedback_seen (
+    user_id INT NOT NULL, studio_id INT NOT NULL, home_id VARCHAR(64) NOT NULL, seen INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, studio_id, home_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $pdo->exec("REPLACE INTO rc_meta (k, v) VALUES ('schema', '3')");
 }
 
 /* ---------- hashing and tokens ---------- */

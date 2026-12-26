@@ -11,7 +11,9 @@
     var main = document.getElementById('app');
     if (v === 'summary' && !window.matchMedia('(max-width: 760px)').matches) v = 'design';
     if (v === 'mood') v = 'book'; /* the moodboard now lives in the design book */
-    if (['homes', 'design', 'budget', 'book', 'summary'].indexOf(v) < 0) v = 'design';
+    if (['homes', 'design', 'budget', 'book', 'summary', 'review'].indexOf(v) < 0) v = 'design';
+    /* a client sees their homes and the review page, nothing that edits */
+    if (RC.cloud.isClient() && v !== 'homes') v = 'review';
     main.setAttribute('data-view', v);
     document.body.setAttribute('data-view', v);
     app.writeHash(v);
@@ -27,6 +29,7 @@
     app._enterT = setTimeout(function () { if (target) target.classList.toggle('is-entering', false); }, 1400);
     if (v === 'design') requestAnimationFrame(function () { RC.planner.render(); RC.walls.render(); });
     if (v === 'book') RC.book.render();
+    if (v === 'review') RC.portal.render();
     if (v === 'homes') { RC.homes.render(); document.title = 'Homes | Design Desk'; }
     else if (store.state) document.title = (store.state.room.name || 'Room') + ', ' + store.project.info.name + ' | Design Desk';
     requestAnimationFrame(app.moveNavIndicator);
@@ -217,6 +220,7 @@
     RC.dashboard.init();
     RC.homes.init();
     RC.catalogs.init();
+    RC.portal.init();
     RC.cloud.init(gate);
 
     renderCatalogFilters(); renderCatalog(); renderAll('init');
