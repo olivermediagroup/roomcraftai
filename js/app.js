@@ -11,13 +11,14 @@
     var main = document.getElementById('app');
     if (v === 'summary' && !window.matchMedia('(max-width: 760px)').matches) v = 'design';
     if (v === 'mood') v = 'book'; /* the moodboard now lives in the design book */
-    if (['homes', 'design', 'budget', 'book', 'summary'].indexOf(v) < 0) v = 'design';
+    if (['homes', 'design', 'budget', 'book', 'proposals', 'summary'].indexOf(v) < 0) v = 'design';
     main.setAttribute('data-view', v);
     document.body.setAttribute('data-view', v);
     app.writeHash(v);
     U.$$('[data-view]').forEach(function (b) {
       if (b === main) return;
-      if (b.getAttribute('data-view') === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      /* proposals open from the budget, so Budget stays lit */
+      if (b.getAttribute('data-view') === (v === 'proposals' ? 'budget' : v)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     /* replay the entrance animation for the view that just opened */
     var target = v === 'summary' ? U.$('.dashboard') : U.$('.view-' + v);
@@ -27,6 +28,7 @@
     app._enterT = setTimeout(function () { if (target) target.classList.toggle('is-entering', false); }, 1400);
     if (v === 'design') requestAnimationFrame(function () { RC.planner.render(); RC.walls.render(); });
     if (v === 'book') RC.book.render();
+    if (v === 'proposals') RC.proposals.render();
     if (v === 'homes') { RC.homes.render(); document.title = 'Homes | Design Desk'; }
     else if (store.state) document.title = (store.state.room.name || 'Room') + ', ' + store.project.info.name + ' | Design Desk';
     requestAnimationFrame(app.moveNavIndicator);
@@ -213,6 +215,7 @@
     RC.palettes.init();
     RC.book.init();
     RC.budget.init();
+    RC.proposals.init();
     RC.mood.init();
     RC.dashboard.init();
     RC.homes.init();
@@ -348,6 +351,7 @@
       if (a === 'add-room') RC.rooms.openAdd();
       if (a === 'import-palette') { app.setView('design'); RC.palettes.open(); }
       if (a === 'print-book') { app.setView('book'); setTimeout(function () { window.print(); }, 120); }
+      if (a === 'proposals') app.setView('proposals');
       if (a === 'load-sample') U.confirm('Load the sample design into this room?', 'This replaces this room\'s layout, wall pieces, budget, and moodboard with the demo living room. Your other rooms are not touched. You can undo the layout changes.', 'Load sample').then(function (ok) { if (ok) { store.loadSample(); U.toast('Sample design loaded'); } });
       if (a === 'new-room') U.confirm('Clear this room?', 'This removes the furniture and wall pieces in this room. Its moodboard stays, and your other rooms are not touched. You can undo this.', 'Clear room').then(function (ok) { if (ok) { store.blank(); setTool('room'); app.setView('design'); U.toast('Room cleared'); } });
     });
