@@ -176,11 +176,18 @@
     });
     return downloadPhotos(libPhotoIds(theirs)).then(function () {
       st.lib = server.rev;
-      RC.store.useLibrary({ palettes: pals, catalogs: cats, demoOn: mine.demoOn });
+      RC.store.useLibrary({ palettes: pals, catalogs: cats, demoOn: mine.demoOn, studio: mergeStudio(mine.studio, theirs.studio) });
       st.n++; st.libDirty = st.n;
       RC.store.emit('catalog'); RC.store.emit('palettes');
       return RC.db.setMeta('library', RC.store.library, true);
     });
+  }
+  /* business details: the latest edit wins, and document numbers never go backwards */
+  function mergeStudio(a, b) {
+    if (!a || !b) return a || b || null;
+    var s = Object.assign({}, String(a.updated || '') >= String(b.updated || '') ? a : b);
+    ['nextProposal', 'nextInvoice'].forEach(function (k) { s[k] = Math.max(Number(a[k]) || 1, Number(b[k]) || 1); });
+    return s;
   }
   /* a home this browser got from the server that you can no longer open (unshared, or removed by an owner) */
   function dropUnshared(ids) {

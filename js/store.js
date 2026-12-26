@@ -79,9 +79,15 @@
     info.target = info.target === '' || info.target == null || isNaN(Number(info.target)) ? null : Math.max(0, Number(info.target));
     ['name', 'client', 'address', 'contact', 'notes'].forEach(function (k) { info[k] = String(info[k] == null ? '' : info[k]); });
     if (!info.name.trim()) info.name = 'Untitled home';
-    return { id: raw.id && /^hm_/.test(raw.id) ? raw.id : U.uid('hm'), version: 3, created: raw.created || nowIso(), updated: raw.updated || nowIso(), info: info, active: active, rooms: rooms, book: book };
+    return { id: raw.id && /^hm_/.test(raw.id) ? raw.id : U.uid('hm'), version: 3, created: raw.created || nowIso(), updated: raw.updated || nowIso(), info: info, active: active, rooms: rooms, book: book, docs: cleanDocs(raw.docs) };
   }
   store.hydrateHome = hydrateHome;
+  /* proposals and invoices (js/proposals.js) */
+  function cleanDocs(list) {
+    return (Array.isArray(list) ? list : []).filter(function (d) { return d && d.id && (d.kind === 'proposal' || d.kind === 'invoice'); }).map(function (d) {
+      return Object.assign({}, d, { rooms: Array.isArray(d.rooms) ? d.rooms : [], status: String(d.status || 'Draft'), number: String(d.number || '') });
+    });
+  }
   function activeRoom(p) { for (var i = 0; i < p.rooms.length; i++) if (p.rooms[i].id === p.active) return p.rooms[i]; return p.rooms[0]; }
 
   function snap() {
@@ -159,7 +165,8 @@
   }
   function useLibrary(lib) {
     lib = lib || {};
-    store.library = { palettes: RC.palettes ? RC.palettes.sanitize(lib.palettes) : (lib.palettes || []), catalogs: cleanCatalogs(lib.catalogs), demoOn: lib.demoOn !== false };
+    store.library = { palettes: RC.palettes ? RC.palettes.sanitize(lib.palettes) : (lib.palettes || []), catalogs: cleanCatalogs(lib.catalogs), demoOn: lib.demoOn !== false,
+      studio: lib.studio && typeof lib.studio === 'object' ? lib.studio : null }; /* business details for proposals and invoices */
     RC.catalog.setCustom(store.library.catalogs);
   }
   store.useLibrary = useLibrary;
@@ -334,7 +341,7 @@
     var src = store.project && store.project.id === id ? Promise.resolve(store.project) : RC.db.getHome(id);
     return src.then(function (raw) {
       var copy = JSON.parse(JSON.stringify(raw));
-      copy.id = null; copy.created = copy.updated = null;
+      copy.id = null; copy.created = copy.updated = null; copy.docs = []; /* proposals and invoices stay with the original client */
       copy.info = Object.assign({}, copy.info, { name: (copy.info && copy.info.name || 'Home') + ' copy', status: 'Concept' });
       var h = hydrateHome(copy);
       return RC.db.putHome(h).then(function () { return h; });
@@ -514,6 +521,7 @@
     Object.assign(store.project.book, patch);
     touch(); store.emit('book');
   };
+  store.updateDocs = function (fn) { fn(store.project.docs); touch(); store.emit('docs'); };
   store.blank = function () {
     var d = defaults(), cur = store.state;
     d.ui.bannerDismissed = true;
