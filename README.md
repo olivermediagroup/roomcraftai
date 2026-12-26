@@ -67,6 +67,7 @@ Server settings live in the site's `.env` (never in this repo): `RC_DB_HOST`, `R
 
 - **Catalogs** (Furnish panel or Project menu): "My pieces" plus one catalog per brand, shared by every home. Each catalog, and the demo set, can be switched on or off for the furniture panel. Placed pieces stay put.
 - **Import** a brand's product list from CSV or Excel (.xlsx). Columns are matched automatically (name, SKU, category, width, depth, height or a single dimensions column, trade cost, client price, links, photo link, finish) and the match is saved per brand, so the next price list imports in one step. Sizes in inches or cm; fractions like 23 5/8 work. Rows missing a size are imported with a typical size and flagged "Check size". Re-importing updates pieces by SKU or name instead of duplicating them.
+- **From a link**: paste a product page address and the server fills in the name, client price, size, SKU, finish and photo. Pages with options (color, size) get a picker, and any photo from the page can be used instead. Check it, then save. Prices that are not in dollars are left blank with a note. Some large retailers block this kind of reading; the link is kept and the rest can be typed in. Editing a piece shows Refresh, which reads its link again. Needs a sign-in.
 - **Add a piece** by hand with a product photo. White studio backgrounds are removed in the browser.
 - Each piece is drawn on the plan from its category at its real size. Its photo shows on furniture cards, in the wall elevations, and in the design book.
 - **Pricing**: trade cost plus a markup per catalog, or a fixed client price. Rooms, budgets, and the design book show the client price; trade cost stays in the catalog window.
@@ -206,9 +207,10 @@ js/assets.js        Demo material swatches, inspiration illustrations, sample pr
 js/db.js            Storage adapter (IndexedDB, with an in-memory fallback). js/cloud.js syncs every write here to your account
 js/store.js         Homes and rooms, saving, migration, undo and redo, home files and backups
 js/homes.js         Homes screen, new home and home details dialog, two-tab notice
-js/catalogs.js      Your catalogs: spreadsheet import (CSV, Excel), add a piece, photos, markup
+js/catalogs.js      Your catalogs: spreadsheet import (CSV, Excel), fill in from a product link, add a piece, photos, markup
 js/cloud.js         Sign in, team invites, and sync with your account on the server
 api/index.php       Server API: accounts, sign-in links, homes, library, photos (PHP 8, MySQL)
+api/product.php     Reads product pages for From a link: guarded download (public web hosts only), then name, price, size, photos
 api/core.php        Server config, database tables, sessions, rate limits
 js/planner.js       SVG planner: rendering, drag and drop, rotate, guides, PNG export
 js/walls.js         Wall elevations: drawing, wall pieces, height and gap guides
