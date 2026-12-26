@@ -25,6 +25,20 @@
   function saveSt() { return RC.db.setMeta('cloud', st, true).catch(function () {}); }
 
   C.on = function () { return !!me; };
+  /* clients only review: they never save homes, and see only the review page */
+  var role = '';
+  function setRole(r) { role = r || ''; document.body.classList.toggle('is-client', role === 'client'); }
+  C.isClient = function () { return role === 'client'; };
+  C.api = function (method, route, body, extra) { return call(method, route, body, extra); };
+  C.isShared = function (id) { return !!(st && st.homes[id]); };
+  /* unread client feedback and room decisions per home, from the last sync */
+  C.feedback = function (id) { return st && st.fb && st.fb[id] || null; };
+  C.markSeen = function (id) { if (st && st.fb && st.fb[id]) { st.fb[id].unread = 0; saveSt(); } paintDot(); refreshHomes(); };
+  function paintDot() {
+    var f = RC.store.project && C.feedback(RC.store.project.id), n = f ? f.unread || 0 : 0;
+    U.$$('[data-view="review"] .nav-dot').forEach(function (d) { d.hidden = !n; });
+  }
+  C.paintDot = paintDot;
   C.user = function () { return me; };
   /* who a home belongs to: { name, mine, shared: [names] }. A home made here and not yet sent counts as yours. */
   C.who = function (id) {
@@ -150,6 +164,11 @@
         });
       });
       if (r.who) st.who = r.who;
+      if (r.feedback) {
+        var open = RC.store.project && RC.store.project.id, before = open && st.fb && st.fb[open] ? st.fb[open].unread : 0;
+        st.fb = r.feedback; paintDot();
+        if (open && st.fb[open] && st.fb[open].unread && st.fb[open].unread !== before && RC.portal) RC.portal.refresh();
+      }
       return jobs.then(function () { return dropUnshared(r.ids); }).then(function () {
         if (!r.library || r.library.rev <= st.lib) return;
         if (st.libDirty) return mergeLibrary(r.library);
@@ -240,6 +259,7 @@
     });
   }
   function push() {
+    if (C.isClient()) { st.dirty = {}; st.libDirty = 0; return Promise.resolve(); }
     var ids = Object.keys(st.dirty);
     var p = ids.reduce(function (acc, id) { return acc.then(function () { return pushHome(id); }).then(saveSt); }, Promise.resolve());
     return p.then(function () { if (st.libDirty) return pushLibrary().then(saveSt); }).then(function () {
@@ -273,6 +293,7 @@
   /* ---------- signing in and out ---------- */
   function signedIn(data) {
     me = data;
+    setRole(me.user.role);
     document.body.classList.add('is-signed-in');
     document.body.classList.toggle('is-owner', me.user.role === 'owner');
     paintAccount();
@@ -314,6 +335,7 @@
       if (r === 'reload') { location.reload(); return; }
       signedIn(data);
       return C.sync().then(function () {
+        if (C.isClient()) return clientHomes();
         if (!st.dropSample) return;
         var id = st.dropSample; delete st.dropSample; saveSt();
         return RC.store.allHomes().then(function (list) {
@@ -324,6 +346,24 @@
           }
           return RC.db.deleteHome(id, true).then(refreshHomes);
         });
+      });
+    });
+  }
+
+  /* a client keeps only the homes shared with them (a fresh browser starts with a sample home), and lands on the review page */
+  function clientHomes() {
+    return RC.store.allHomes().then(function (list) {
+      var shared = list.filter(function (h) { return st.homes[h.id]; });
+      var open = RC.store.project && st.homes[RC.store.project.id];
+      var next = open ? null : shared[0];
+      /* with nothing shared yet, the open sample stays (hidden from the Homes list) so the app has a home to hold */
+      var gone = list.filter(function (h) { return !st.homes[h.id] && (next || open || h.id !== (RC.store.project && RC.store.project.id)); });
+      var go = next ? RC.store.openHome(next.id) : Promise.resolve();
+      return go.then(function () {
+        return gone.reduce(function (p, h) { return p.then(function () { return RC.db.deleteHome(h.id, true); }); }, Promise.resolve());
+      }).then(function () {
+        if (shared.length === 1 || (open && RC.app.view() !== 'homes')) RC.app.setView('review');
+        else RC.app.setView('homes');
       });
     });
   }
@@ -408,6 +448,11 @@
   function openJoin(tok) {
     return call('GET', 'join', undefined, '&t=' + encodeURIComponent(tok)).then(function (info) {
       setAuthMode(info.kind === 'reset' ? 'reset' : 'invite', info);
+      if (info.kind === 'client') {
+        el('authTitle').textContent = info.home ? 'Review ' + info.home : 'Review your design';
+        el('authNote').textContent = (info.studio || 'Your designer') + ' shared ' + (info.home ? 'the design for ' + info.home : 'a design') + ' with you. Choose a password so you can come back to it any time.';
+        el('authSubmit').textContent = 'Open my design';
+      }
       el('authForm').dataset.token = tok;
     }, function (err) {
       setAuthMode(health && health.needs_setup ? 'setup' : 'signin');
@@ -517,7 +562,7 @@
     if (me) {
       el('accountLabel').textContent = initials(me.user.name);
       btn.classList.add('is-in'); btn.title = me.user.name + ', ' + me.studio.name;
-      el('acctName').textContent = me.user.name; el('acctEmail').textContent = me.user.email; el('acctStudio').textContent = me.studio.name + (me.user.role === 'owner' ? ', owner' : ', designer');
+      el('acctName').textContent = me.user.name; el('acctEmail').textContent = me.user.email; el('acctStudio').textContent = me.studio.name + (me.user.role === 'owner' ? ', owner' : me.user.role === 'client' ? ', client' : ', designer');
     } else {
       el('accountLabel').textContent = 'Sign in';
       btn.classList.remove('is-in'); btn.title = 'Sign in to sync your homes';
@@ -627,6 +672,7 @@
   C.init = function (g) {
     g = g || { mode: 'demo' };
     mode = g.mode;
+    if (g.mode === 'user' && g.data && g.data.user) setRole(g.data.user.role);
     RC.db.onWrite(onWrite);
     el('btnAccount').addEventListener('click', function (e) {
       e.stopPropagation();
@@ -665,6 +711,7 @@
     if (mode === 'offline') {
       return RC.db.getMeta('cloud').then(function (old) {
         st = old; available = true; paintAccount();
+        if (old && old.user) setRole(old.user.role);
         var s = el('saveState'); if (s) { s.querySelector('.txt').textContent = 'Offline, will sync'; s.className = 'save-state warn'; }
       });
     }
