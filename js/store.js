@@ -179,6 +179,11 @@
           var blob = RC.db.dataUrlToBlob(copy.photo);
           if (blob) jobs.push(RC.db.putMedia(blob).then(function (id) { copy.photo = 'idb:' + id; }).catch(function () {}));
         }
+        if (copy.model && copy.model.indexOf('data:') === 0) {
+          var mb = RC.db.dataUrlToBlob(copy.model);
+          if (mb) jobs.push(RC.db.putMedia(mb).then(function (id) { copy.model = 'idb:' + id; }).catch(function () { copy.model = ''; }));
+          else copy.model = '';
+        }
       });
     });
     return Promise.all(jobs).then(function () { if (added) RC.catalog.setCustom(store.library.catalogs); return added; });
@@ -187,6 +192,7 @@
     var copy = JSON.parse(JSON.stringify(cats)), jobs = [];
     copy.forEach(function (c) { c.items.forEach(function (it) {
       if (it.photo && it.photo.indexOf('idb:') === 0) jobs.push(RC.db.getMedia(it.photo.slice(4)).then(function (r) { return r && r.blob ? RC.db.blobToDataUrl(r.blob) : ''; }).then(function (u) { it.photo = u; }).catch(function () { it.photo = ''; }));
+      if (it.model && it.model.indexOf('idb:') === 0) jobs.push(RC.db.getMedia(it.model.slice(4)).then(function (r) { return r && r.blob ? RC.db.blobToDataUrl(r.blob) : ''; }).then(function (u) { it.model = u; }).catch(function () { it.model = ''; }));
     }); });
     return Promise.all(jobs).then(function () { return copy; });
   }
@@ -232,7 +238,7 @@
     return Promise.all([RC.db.allHomes(), RC.db.allMediaIds()]).then(function (res) {
       var keep = {};
       res[0].concat(store.project ? [store.project] : []).forEach(function (h) { mediaIds(h).forEach(function (id) { keep[id] = 1; }); });
-      store.library.catalogs.forEach(function (c) { c.items.forEach(function (it) { if (it.photo && it.photo.indexOf('idb:') === 0) keep[it.photo.slice(4)] = 1; }); });
+      store.library.catalogs.forEach(function (c) { c.items.forEach(function (it) { [it.photo, it.model].forEach(function (r) { if (r && r.indexOf('idb:') === 0) keep[r.slice(4)] = 1; }); }); });
       var drop = res[1].filter(function (id) { return !keep[id]; });
       return RC.db.deleteMedia(drop).then(function () { return drop.length; });
     }).catch(function () { return 0; });
@@ -289,7 +295,7 @@
       if (!pick && homes.length) pick = homes.slice().sort(function (a, b) { return String(b.updated).localeCompare(String(a.updated)); })[0];
       store.firstRun = !homes.length;
       var home = pick ? hydrateHome(pick) : sampleHome(), catPhotos = [];
-      store.library.catalogs.forEach(function (c) { c.items.forEach(function (it) { if (it.photo && it.photo.indexOf('idb:') === 0) catPhotos.push(it.photo.slice(4)); }); });
+      store.library.catalogs.forEach(function (c) { c.items.forEach(function (it) { [it.photo, it.model].forEach(function (r) { if (r && r.indexOf('idb:') === 0) catPhotos.push(r.slice(4)); }); }); });
       return RC.db.warm(mediaIds(home).concat(catPhotos)).then(function () {
         use(home, false);
         /* remember the starter sample, so signing in on a new browser does not add another copy to your account */

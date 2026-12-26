@@ -12,6 +12,8 @@
   var selHelper = null, handles = null, ray = null, moving = null;
   var orbit = { theta: 0, phi: 1, radius: 400, target: null };
   var preset = 'dollhouse', dirty = true, raf = 0, lastKey = '', floorKey = '', floorTex = null;
+  var lightMode = 'day';
+  try { if (localStorage.getItem('roomcraft.v3light') === 'evening') lightMode = 'evening'; } catch (e) { /* private mode */ }
   var WALL_T = 5, LITE = false, TILE = 18; /* TILE: inches covered by one repeat of a surface texture */
 
   function state() { return store.state; }
@@ -145,7 +147,7 @@
     var m = new T3.MeshStandardMaterial({ color: new T3.Color(U.normHex(color)), roughness: rough, metalness: metal });
     if (k) { m.map = surface(opt.tex); if (k.bump) { m.bumpMap = surface(opt.tex, true); m.bumpScale = k.bump; } }
     if (opt.opacity && opt.opacity < 1) { m.transparent = true; m.opacity = opt.opacity; m.depthWrite = false; }
-    if (opt.emissive) { m.emissive = new T3.Color(opt.emissive); m.emissiveIntensity = 0.6; }
+    if (opt.emissive) { m.emissive = new T3.Color(opt.emissive); m.emissiveIntensity = lightMode === 'evening' ? 2.2 : 0.6; m.userData.glow = true; }
     return (matCache[key] = m);
   }
   /* texture coordinates in real inches, so a weave or grain is the same size on a chair and on a sofa */
@@ -221,12 +223,148 @@
     return fxMesh(new T3.PlaneGeometry(len, depth), m);
   }
 
+  /* ---------- product models: a small reader for binary glTF (.glb) files uploaded to a catalog piece ---------- */
+  var models = {}; /* ref -> { group } once read, { wait: true } while loading, { failed: true } */
+  function readGlb(buf) {
+    var dv = new DataView(buf);
+    if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not a glb');
+    var json = null, bin = null, off = 12;
+    while (off < buf.byteLength) {
+      var len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true);
+      if (type === 0x4E4F534A) json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, off + 8, len)));
+      else if (type === 0x004E4942) bin = buf.slice(off + 8, off + 8 + len);
+      off += 8 + len;
+    }
+    if (!json) throw new Error('no json');
+    var req = json.extensionsUsed || [];
+    if (req.indexOf('KHR_draco_mesh_compression') > -1 || req.indexOf('EXT_meshopt_compression') > -1) throw new Error('compressed');
+    var SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+    var TYPES = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
+    var MAXV = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
+    function accessor(i, asFloat) {
+      var a = json.accessors[i], bv = json.bufferViews[a.bufferView], T = TYPES[a.componentType], n = SIZE[a.type];
+      var start = (bv.byteOffset || 0) + (a.byteOffset || 0), stride = bv.byteStride || 0, el = T.BYTES_PER_ELEMENT, out;
+      if (!stride || stride === n * el) out = new T(bin.slice(start, start + a.count * n * el));
+      else {
+        out = new T(a.count * n); var src = new DataView(bin), get = { 5120: 'getInt8', 5121: 'getUint8', 5122: 'getInt16', 5123: 'getUint16', 5125: 'getUint32', 5126: 'getFloat32' }[a.componentType];
+        for (var k = 0; k < a.count; k++) for (var c = 0; c < n; c++) out[k * n + c] = src[get](start + k * stride + c * el, true);
+      }
+      if (asFloat && !(out instanceof Float32Array)) {
+        var f = new Float32Array(out.length), mx = a.normalized ? MAXV[a.componentType] || 1 : 1;
+        for (var q = 0; q < out.length; q++) f[q] = out[q] / mx;
+        out = f;
+      }
+      return { array: out, size: n };
+    }
+    var texs = {};
+    function texture(ref, srgb) {
+      if (!ref || !json.textures || !json.textures[ref.index]) return null;
+      var key = ref.index + (srgb ? 's' : 'l');
+      if (texs[key]) return texs[key];
+      var im = json.images[json.textures[ref.index].source]; if (!im || im.bufferView == null) return null;
+      var bv = json.bufferViews[im.bufferView], url = URL.createObjectURL(new Blob([bin.slice(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength)], { type: im.mimeType || 'image/png' }));
+      var t = new T3.TextureLoader().load(url, function () { request(); });
+      t.flipY = false; if (srgb) t.colorSpace = T3.SRGBColorSpace;
+      t.wrapS = t.wrapT = T3.RepeatWrapping;
+      return (texs[key] = t);
+    }
+    var mats = (json.materials || []).map(function (m) {
+      var pb = m.pbrMetallicRoughness || {}, f = pb.baseColorFactor || [1, 1, 1, 1];
+      var mm = new T3.MeshStandardMaterial({ color: new T3.Color(f[0], f[1], f[2]), metalness: pb.metallicFactor == null ? 1 : pb.metallicFactor, roughness: pb.roughnessFactor == null ? 1 : pb.roughnessFactor });
+      mm.map = texture(pb.baseColorTexture, true);
+      var mr = texture(pb.metallicRoughnessTexture, false); if (mr) { mm.metalnessMap = mr; mm.roughnessMap = mr; }
+      mm.normalMap = texture(m.normalTexture, false);
+      if (m.emissiveFactor) mm.emissive = new T3.Color(m.emissiveFactor[0], m.emissiveFactor[1], m.emissiveFactor[2]);
+      if (m.alphaMode === 'BLEND') { mm.transparent = true; mm.opacity = f[3]; mm.depthWrite = false; }
+      if (m.alphaMode === 'MASK') mm.alphaTest = m.alphaCutoff == null ? 0.5 : m.alphaCutoff;
+      if (m.doubleSided) mm.side = T3.DoubleSide;
+      return mm;
+    });
+    var fallback = new T3.MeshStandardMaterial({ color: '#CCCCCC', roughness: 0.8 });
+    function mesh(i) {
+      var g = new T3.Group();
+      json.meshes[i].primitives.forEach(function (pr) {
+        if (pr.mode != null && pr.mode !== 4) return;
+        var geo = new T3.BufferGeometry(), at = pr.attributes;
+        var pos = accessor(at.POSITION, true); geo.setAttribute('position', new T3.BufferAttribute(pos.array, 3));
+        if (at.NORMAL != null) geo.setAttribute('normal', new T3.BufferAttribute(accessor(at.NORMAL, true).array, 3));
+        if (at.TEXCOORD_0 != null) geo.setAttribute('uv', new T3.BufferAttribute(accessor(at.TEXCOORD_0, true).array, 2));
+        if (pr.indices != null) { var ix = accessor(pr.indices).array; geo.setIndex(new T3.BufferAttribute(ix instanceof Uint8Array ? new Uint16Array(ix) : ix, 1)); }
+        if (at.NORMAL == null) geo.computeVertexNormals();
+        var m = mats[pr.material] || fallback;
+        if (at.COLOR_0 != null) { var col = accessor(at.COLOR_0, true); geo.setAttribute('color', new T3.BufferAttribute(col.array, col.size)); m = m.clone(); m.vertexColors = true; }
+        var o = new T3.Mesh(geo, m); o.castShadow = true; o.receiveShadow = true; g.add(o);
+      });
+      return g;
+    }
+    function node(i) {
+      var nd = json.nodes[i], o = nd.mesh != null ? mesh(nd.mesh) : new T3.Group();
+      if (nd.matrix) { o.matrix.fromArray(nd.matrix); o.matrix.decompose(o.position, o.quaternion, o.scale); }
+      else {
+        if (nd.translation) o.position.fromArray(nd.translation);
+        if (nd.rotation) o.quaternion.fromArray(nd.rotation);
+        if (nd.scale) o.scale.fromArray(nd.scale);
+      }
+      (nd.children || []).forEach(function (c) { o.add(node(c)); });
+      return o;
+    }
+    var root = new T3.Group(), sc = json.scenes ? json.scenes[json.scene || 0] : null;
+    (sc ? sc.nodes : json.nodes.map(function (n, i) { return i; })).forEach(function (i) { root.add(node(i)); });
+    return root;
+  }
+  function modelFor(ref) {
+    var m = models[ref];
+    if (m) return m.group || null;
+    models[ref] = { wait: true };
+    var url = RC.assets.resolveSrc(ref);
+    var job = url ? fetch(url).then(function (r) { return r.arrayBuffer(); })
+      : ref.indexOf('idb:') === 0 ? RC.db.getMedia(ref.slice(4)).then(function (r) { if (!r || !r.blob) throw new Error('missing'); return r.blob.arrayBuffer(); })
+      : Promise.reject(new Error('missing'));
+    job.then(function (buf) {
+      var g = readGlb(buf);
+      g.updateMatrixWorld(true);
+      models[ref] = { group: g, box: new T3.Box3().setFromObject(g) };
+      swapModels(ref);
+    }).catch(function (e) {
+      models[ref] = { failed: true };
+      U.toast(e && e.message === 'compressed' ? 'A 3D model is compressed (Draco or meshopt), which Design Desk cannot read yet. Showing the shape instead.' : 'A 3D model could not be read. Showing the shape instead.', 'warn');
+    });
+    return null;
+  }
+  /* once a model has loaded, swap it in for the shapes already drawn */
+  function swapModels(ref) {
+    if (!roomGroup) return;
+    state().items.forEach(function (it) {
+      var d = C.byType[it.type]; if (!d || d.model !== ref || !itemGroups[it.id]) return;
+      roomGroup.remove(itemGroups[it.id]); disposeTree(itemGroups[it.id]);
+      var g = piece(it); itemGroups[it.id] = g; roomGroup.add(g);
+    });
+    highlight();
+    request();
+  }
+  function placeModel(ref, it, w, dp, h) {
+    var m = models[ref], src = m.group.clone(true), b = m.box, sz = new T3.Vector3(), c = new T3.Vector3();
+    b.getSize(sz); b.getCenter(c);
+    /* fit to the piece's real width, depth and height, standing on the floor */
+    var inner = new T3.Group(); inner.add(src);
+    src.position.set(-c.x, -b.min.y, -c.z);
+    inner.scale.set(w / Math.max(sz.x, 1e-4), h / Math.max(sz.y, 1e-4), dp / Math.max(sz.z, 1e-4));
+    src.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.geometry.userData.keep = true; } });
+    var g = new T3.Group(); g.add(inner);
+    g.add(contactShadow(w, dp, 1));
+    g.position.set(it.x, 0, it.y);
+    g.rotation.y = -(it.rot || 0) * Math.PI / 180;
+    g.userData.itemId = it.id;
+    return g;
+  }
+
   var SOFT = { sofa: 1, theaterrow: 1, recliner: 1, sectional: 1, armchair: 1, barrelchair: 1, ottoman: 1 };
   var WOODY = { coffeetable: 1, diningtable: 1, desk: 1, diningchair: 1, nightstand: 1, dresser: 1, media: 1, avrack: 1, bookshelf: 1, sidetable: 1 };
   /* ---------- furniture as simple shapes. Local frame: x across the width, z from back (-d/2) to front (+d/2) ---------- */
   function piece(it) {
     var d = C.byType[it.type]; if (!d) return null;
     var z = RC.planner.size(it), w = z.w, dp = z.d, h = it.h || d.h || 30, col = it.color || d.color;
+    if (d.model && modelFor(d.model)) return placeModel(d.model, it, w, dp, h);
     var art = d.art, kind = SOFT[art] ? 'fabric' : WOODY[art] ? 'wood' : art === 'rug' || art === 'roundrug' ? 'rug' : null;
     var g = new T3.Group(), base = mat(col, { tex: kind }), dark = mat(U.shade(col, -0.25), { tex: kind }), light = mat(U.mix(col, '#FFFFFF', 0.18), { tex: kind });
     var wood = mat('#8B6A4E', { tex: 'wood' }), ub = SOFT[art] ? rbox : box;
@@ -236,8 +374,12 @@
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (p) { g.add(cyl(r, r, lh, m, p[0] * (w / 2 - inset), lh / 2, p[1] * (dp / 2 - inset), 10)); });
     }
     switch (art) {
-      case 'rug': g.add(box(w, 0.4, dp, base, 0, 0.2, 0)); g.children[0].castShadow = false; break;
-      case 'roundrug': var rr = cyl(w / 2, w / 2, 0.4, base, 0, 0.2, 0, 48); rr.scale.z = dp / w; rr.castShadow = false; g.add(rr); break;
+      case 'rug': g.add(box(w, 0.4, dp, base, 0, 0.2, 0)); g.children[0].castShadow = false;
+        if (d.photo) { var rp = picture(RC.catalogs.photoSrc(d), w, dp, 0, 0.42, 0, true); rp.rotation.x = -Math.PI / 2; g.add(rp); }
+        break;
+      case 'roundrug': var rr = cyl(w / 2, w / 2, 0.4, base, 0, 0.2, 0, 48); rr.scale.z = dp / w; rr.castShadow = false; g.add(rr);
+        if (d.photo) { var rc = picture(RC.catalogs.photoSrc(d), w, dp, 0, 0.42, 0, true, true); rc.rotation.x = -Math.PI / 2; g.add(rc); }
+        break;
       case 'sofa': case 'theaterrow': case 'recliner':
         var arm = art === 'sofa' ? Math.min(9, w * 0.11) : Math.min(7, w * 0.12), seatH = h * 0.5, back = dp * 0.28;
         g.add(ub(w, seatH - 3, dp, dark, 0, (seatH - 3) / 2 + 3, 0, 1.2));
@@ -301,7 +443,7 @@
         var rows = art === 'dresser' ? 3 : art === 'nightstand' ? 2 : 1;
         for (i = 1; i < rows; i++) g.add(box(w - 2, 0.4, 0.3, dark, 0, 3 + (h - 3) * i / rows, dp / 2 + 0.1));
         if (art === 'media' || art === 'dresser') g.add(box(0.4, h - 5, 0.3, dark, 0, (h - 3) / 2 + 3, dp / 2 + 0.1));
-        if (art === 'nightstand') { g.add(cyl(2.5, 3.5, 10, mat('#D8C3A5'), 0, h + 5, 0, 16)); g.add(cyl(4, 5.5, 7, mat('#F3EDE2', { emissive: '#FFE7C2' }), 0, h + 13, 0, 20)); }
+        if (art === 'nightstand') { g.add(cyl(2.5, 3.5, 10, mat('#D8C3A5'), 0, h + 5, 0, 16)); g.add(cyl(4, 5.5, 7, mat('#F3EDE2', { emissive: '#FFE7C2' }), 0, h + 13, 0, 20)); g.userData.lampY = h + 13; }
         break;
       case 'bookshelf':
         g.add(box(w, h, 1, base, 0, h / 2, -dp / 2 + 0.5));
@@ -314,10 +456,12 @@
         g.add(cyl(w * 0.35, w * 0.4, 1, dark, 0, 0.5, 0, 24));
         g.add(cyl(0.6, 0.6, h - 10, dark, 0, (h - 10) / 2, 0, 8));
         g.add(cyl(w * 0.3, w * 0.45, 12, mat(col, { emissive: '#FFE7C2', tex: 'fabric' }), 0, h - 6, 0, 32));
+        g.userData.lampY = h - 6;
         break;
       case 'tablelamp':
         g.add(cyl(w * 0.22, w * 0.3, h * 0.5, mat(col), 0, h * 0.25, 0, 16));
         g.add(cyl(w * 0.35, w * 0.5, h * 0.4, mat('#F3EDE2', { emissive: '#FFE7C2' }), 0, h * 0.72, 0, 20));
+        g.userData.lampY = h * 0.72;
         break;
       case 'plant': case 'succulent':
         var pot = Math.min(16, h * 0.28);
@@ -352,6 +496,48 @@
     g.rotation.y = -(it.rot || 0) * Math.PI / 180;
     g.userData.itemId = it.id;
     return g;
+  }
+
+  /* ---------- pictures: moodboard images in frames, product photos on rugs ---------- */
+  var picCache = {}, texLoader = null;
+  function picTexture(src, aspect, cb) {
+    var key = src + '|' + aspect.toFixed(2);
+    if (picCache[key]) { if (picCache[key].image) cb(picCache[key]); else picCache[key].wait.push(cb); return; }
+    var entry = picCache[key] = { wait: [cb] };
+    if (!texLoader) texLoader = new T3.TextureLoader();
+    texLoader.load(src, function (t) {
+      t.colorSpace = T3.SRGBColorSpace;
+      t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      /* fill the frame without stretching: crop the long side, like object-fit: cover */
+      var iw = t.image.width || 1, ih = t.image.height || 1, ia = iw / ih;
+      if (ia > aspect) { t.repeat.set(aspect / ia, 1); t.offset.set((1 - aspect / ia) / 2, 0); }
+      else { t.repeat.set(1, ia / aspect); t.offset.set(0, (1 - ia / aspect) / 2); }
+      entry.image = t.image; entry.tex = t;
+      entry.wait.forEach(function (f) { f(entry); }); entry.wait = [];
+    }, undefined, function () { entry.failed = true; });
+  }
+  function picture(src, w, h, x, y, z, flat, round) {
+    var m = new T3.MeshStandardMaterial({ color: '#D9CFC0', roughness: flat ? 1 : 0.55 });
+    var o = new T3.Mesh(round ? new T3.CircleGeometry(0.5, 48) : new T3.PlaneGeometry(1, 1), m);
+    o.scale.set(Math.max(w, 0.5), Math.max(h, 0.5), 1); o.position.set(x, y, z); o.receiveShadow = true;
+    picTexture(src, w / Math.max(h, 0.5), function (e) { m.map = e.tex; m.color.set('#FFFFFF'); m.needsUpdate = true; request(); });
+    return o;
+  }
+  /* which picture goes in which frame: a piece's own photo first, then the room's moodboard images in order */
+  function artPool() {
+    return (state().mood || []).filter(function (m) { return m.kind === 'image' && m.tag !== '3D view' && m.src; })
+      .map(function (m) { return RC.assets.resolveSrc(m.src); }).filter(Boolean);
+  }
+  function artFor(pieceId, sub, def) {
+    if (def && def.photo && !sub) { var own = RC.catalogs.photoSrc(def); if (own) return own; }
+    var pool = artPool(); if (!pool.length) return '';
+    var n = 0, s = state();
+    for (var i = 0; i < (s.walls || []).length; i++) {
+      var w = s.walls[i], d = C.byType[w.type]; if (!d) continue;
+      if (w.id === pieceId) return pool[(n + sub) % pool.length];
+      if (d.art === 'frame' || d.art === 'canvas') n += 1; else if (d.art === 'gallery') n += 6;
+    }
+    return pool[sub % pool.length];
   }
 
   var skyM = null, tvM = null;
@@ -455,16 +641,21 @@
       } else if (art === 'frame' || art === 'canvas') {
         g.add(rbox(z.w, z.h, dep, mat(col, { tex: art === 'frame' ? 'wood' : 'fabric' }), w.x, w.y, face, 0.35));
         if (art === 'frame') g.add(box(z.w - 3, z.h - 3, 0.2, mat('#FAF8F4'), w.x, w.y, WALL_T + dep + 0.1));
-        g.add(box(z.w - (art === 'frame' ? 7 : 0.4), z.h - (art === 'frame' ? 7 : 0.4), 0.2, mat(art === 'frame' ? '#B9A58A' : U.mix(col, '#FFFFFF', 0.2)), w.x, w.y, WALL_T + dep + 0.2));
+        var pw2 = z.w - (art === 'frame' ? 7 : 0.4), ph2 = z.h - (art === 'frame' ? 7 : 0.4), src = artFor(w.id, 0, d);
+        if (src) g.add(picture(src, pw2, ph2, w.x, w.y, WALL_T + dep + 0.22));
+        else g.add(box(pw2, ph2, 0.2, mat(art === 'frame' ? '#B9A58A' : U.mix(col, '#FFFFFF', 0.2)), w.x, w.y, WALL_T + dep + 0.2));
       } else if (art === 'gallery') {
         for (k = 0; k < 6; k++) {
           var gw = (z.w - 4) / 3, gh = (z.h - 2) / 2, gx = w.x - z.w / 2 + gw / 2 + (k % 3) * (gw + 2), gy = w.y + (k < 3 ? 1 : -1) * (gh / 2 + 1);
           g.add(box(gw, gh, dep, mat(col), gx, gy, face));
-          g.add(box(gw - 3, gh - 3, 0.2, mat(['#B9A58A', '#9DAA92', '#C9A48E'][k % 3]), gx, gy, WALL_T + dep + 0.1));
+          var gs = artFor(w.id, k, d);
+          if (gs) g.add(picture(gs, gw - 3, gh - 3, gx, gy, WALL_T + dep + 0.12));
+          else g.add(box(gw - 3, gh - 3, 0.2, mat(['#B9A58A', '#9DAA92', '#C9A48E'][k % 3]), gx, gy, WALL_T + dep + 0.1));
         }
       } else if (art === 'sconce') {
         g.add(box(2, 5, 2, mat('#8A7B62', { metal: 0.5, rough: 0.4 }), w.x, w.y - 2, WALL_T + 1));
         m = cyl(z.w * 0.35, z.w * 0.5, z.h * 0.6, mat(col, { emissive: '#FFE7C2' }), w.x, w.y + 1, WALL_T + dep / 2 + 1, 20); g.add(m);
+        m.userData.lamp = { u: w.x, v: w.y + 1, out: WALL_T + dep / 2 + 6 };
       } else {
         g.add(box(z.w, z.h, dep, mat(col), w.x, w.y, face));
       }
@@ -502,6 +693,63 @@
     o.traverse(function (n) { if (n.geometry && !n.geometry.userData.keep) n.geometry.dispose(); });
   }
 
+  /* ---------- day and evening ---------- */
+  function addLampLights() {
+    var spots = [];
+    Object.keys(itemGroups).forEach(function (id) {
+      var g = itemGroups[id]; if (g.userData.lampY == null) return;
+      spots.push(new T3.Vector3(g.position.x, g.userData.lampY, g.position.z));
+    });
+    Object.keys(wallGroups).forEach(function (k) {
+      var wg = wallGroups[k]; wg.updateMatrixWorld(true);
+      wg.children.forEach(function (c) { var L = c.userData.lamp; if (L) spots.push(wg.localToWorld(new T3.Vector3(L.u, L.v, L.out))); });
+    });
+    spots.slice(0, LITE ? 3 : 6).forEach(function (p) {
+      var l = new T3.PointLight('#FFC27A', 1.35, 260, 0);
+      l.position.copy(p); l.userData.night = true;
+      roomGroup.add(l);
+    });
+    /* a soft overall glow so a room with no lamps is still readable at night */
+    var fill = new T3.PointLight('#FFD9A8', spots.length ? 0.25 : 0.6, 0, 0);
+    var R = state().room; fill.position.set(R.width / 2, R.height - 6, R.length / 2); fill.userData.night = true;
+    roomGroup.add(fill);
+  }
+  var skyNight = null, skyDay = null;
+  function nightSky() {
+    if (skyNight) return skyNight;
+    var cv = document.createElement('canvas'); cv.width = 64; cv.height = 256;
+    var g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, '#0E1530'); gr.addColorStop(0.6, '#2A3456'); gr.addColorStop(0.78, '#3A3F55'); gr.addColorStop(0.82, '#1A2218'); gr.addColorStop(1, '#10160F');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
+    for (var i = 0; i < 40; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.3 + (i % 5) * 0.12) + ')'; g.fillRect((i * 37) % 64, (i * 53) % 140, 1, 1); }
+    skyNight = new T3.CanvasTexture(cv); skyNight.colorSpace = T3.SRGBColorSpace;
+    return skyNight;
+  }
+  function applyLight() {
+    if (!scene || !scene.userData.sun) return;
+    var night = lightMode === 'evening', sun = scene.userData.sun, hemi = scene.userData.hemi;
+    sun.intensity = night ? 0.12 : 2.0;
+    sun.color.set(night ? '#8FA3D9' : '#FFF3E2');
+    if (hemi) hemi.intensity = night ? 0.1 : 0.5;
+    scene.environmentIntensity = night ? 0.1 : 0.5;
+    scene.background.set(night ? '#25232F' : '#ECEAF3');
+    renderer.toneMappingExposure = night ? 1.05 : 0.92;
+    var sky = skyMat(); if (!skyDay) skyDay = sky.map;
+    sky.map = night ? nightSky() : skyDay; sky.needsUpdate = true;
+    Object.keys(matCache).forEach(function (k) { var m = matCache[k]; if (m.userData.glow) m.emissiveIntensity = night ? 2.2 : 0.6; });
+    if (roomGroup) roomGroup.children.forEach(function (o) {
+      if (o.userData.night) o.visible = night;
+      if (o.userData.day) o.visible = !night;
+    });
+    U.$$('[data-v3light]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v3light') === lightMode)); });
+    request();
+  }
+  V.light = function (mode) {
+    lightMode = mode === 'evening' ? 'evening' : 'day';
+    try { localStorage.setItem('roomcraft.v3light', lightMode); } catch (e) { /* private mode */ }
+    applyLight();
+  };
+
   /* ---------- scene ---------- */
   function build() {
     var s = state(), R = s.room, THREE = T3;
@@ -519,6 +767,7 @@
       sun.shadow.blurSamples = LITE ? 8 : 16;
       scene.add(sun); scene.add(sun.target);
       scene.userData.sun = sun; scene.userData.lit = true;
+      scene.traverse(function (o) { if (o.isHemisphereLight) scene.userData.hemi = o; });
     }
     var sun2 = scene.userData.sun, span = Math.max(R.width, R.length);
     sun2.position.set(R.width * 0.25, R.height * 3.2, R.length * 0.15 - span * 0.4);
@@ -559,10 +808,13 @@
       var sp = new THREE.SpotLight('#FFF1DC', 0.7, Math.max(R.width, R.length) * 1.6, 0.75, 1, 0);
       sp.position.set(wx - inx * 30, w.y + 18, wz - inz * 30);
       sp.target.position.set(wx + inx * 70, 0, wz + inz * 70);
+      sp.userData.day = true;
       roomGroup.add(sp); roomGroup.add(sp.target);
     });
     itemGroups = {};
     s.items.forEach(function (it) { var p = piece(it); if (p) { itemGroups[it.id] = p; roomGroup.add(p); } });
+    addLampLights();
+    applyLight();
     highlight();
     orbit.target.set(R.width / 2, Math.min(R.height * 0.35, 40), R.length / 2);
     request();
@@ -943,6 +1195,7 @@
     wrap = document.getElementById('v3Wrap');
     if (!host) return;
     U.$$('[data-v3view]').forEach(function (b) { b.addEventListener('click', function () { V.view(b.getAttribute('data-v3view')); }); });
+    U.$$('[data-v3light]').forEach(function (b) { b.addEventListener('click', function () { V.light(b.getAttribute('data-v3light')); }); });
     document.getElementById('v3Save').addEventListener('click', V.save);
     store.subscribe(function (s, reason) { if (reason === 'mood' || reason === 'book') return; if (!moving) V.render(); });
     document.addEventListener('rc:select', function () { if (V.active() && renderer) highlight(); });

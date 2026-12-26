@@ -441,7 +441,7 @@
         var w = Number(it.w) || 24, d = Number(it.d) || 24, h = Number(it.h) || (wall ? 24 : ART_H[a] || 30);
         var def = { type: 'cx_' + it.id, name: it.name || 'Untitled piece', cat: CATS.indexOf(it.cat) > -1 ? it.cat : 'Decor', art: a, w: w, d: wall ? Math.max(1, Math.min(d, 12)) : d, h: h,
           price: retail(it, cat), cost: Number(it.cost) || 0, color: it.color && /^#[0-9a-f]{3,8}$/i.test(it.color) ? it.color : '#C9B79C', colorable: !it.photo,
-          brand: cat.brand || cat.name, sku: it.sku || '', url: it.url || '', photo: it.photo || '', desc: it.desc || '', custom: true, catalog: cat.id, on: cat.on !== false,
+          brand: cat.brand || cat.name, sku: it.sku || '', url: it.url || '', photo: it.photo || '', model: it.model || '', desc: it.desc || '', custom: true, catalog: cat.id, on: cat.on !== false,
           layer: a === 'rug' || a === 'roundrug' ? 0 : a === 'plant' || a === 'succulent' ? 2 : 1, demo: false, check: !!it.check };
         if (wall) { def.wall = true; def.y = WALL_Y[a] || 57; }
         ITEMS.push(def); byType[def.type] = def;

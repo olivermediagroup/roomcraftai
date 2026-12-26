@@ -432,9 +432,9 @@ function route_media_put(): void {
   $u = rc_need_member();
   $id = media_id((string)($_GET['id'] ?? ''));
   $mime = strtolower(trim(explode(';', (string)($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
-  if (!in_array($mime, RC_MIMES, true)) rc_fail(415, 'bad_type', 'Only photos can be uploaded.');
+  if (!in_array($mime, RC_MIMES, true)) rc_fail(415, 'bad_type', 'Only photos and .glb 3D models can be uploaded.');
   $bytes = file_get_contents('php://input');
-  if ($bytes === '' || strlen($bytes) > RC_MAX_MEDIA) rc_fail(413, 'too_big', 'That photo is too large.');
+  if ($bytes === '' || strlen($bytes) > RC_MAX_MEDIA) rc_fail(413, 'too_big', 'That file is too large.');
   rc_q('INSERT IGNORE INTO rc_media (studio_id, id, mime, size, data, created) VALUES (?, ?, ?, ?, ?, ?)', [$u['studio_id'], $id, $mime, strlen($bytes), $bytes, time()]);
   rc_json(['ok' => true]);
 }
